@@ -1,0 +1,2138 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Thí nghiệm mô phỏng chuẩn độ acid - base | Hóa Học 11</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font hỗ trợ tiếng Việt sắc nét -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Be Vietnam Pro"', 'sans-serif'],
+          },
+          colors: {
+            lab: {
+              bg: '#f0f4f8',
+              panel: '#ffffff',
+              teal: '#0d9488',
+              blue: '#2563eb',
+              pink: '#f472b6',
+              deepPink: '#db2777',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Be Vietnam Pro', sans-serif;
+      background: linear-gradient(135deg, #e0f2fe 0%, #f8fafc 45%, #fce7f3 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* Khoá gọn khung hình 100dvh trên điện thoại/máy tính bảng dọc để thao tác không cần cuộn trang */
+    @media (max-width: 1023px) {
+      body {
+        height: 100dvh;
+        max-height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+      }
+    }
+
+    /* Tối ưu thao tác chạm và kéo-thả mượt trên màn hình cảm ứng điện thoại */
+    .draggable-item {
+      touch-action: none;
+    }
+
+    button {
+      touch-action: manipulation;
+    }
+
+    /* Hiệu ứng nhấp nháy nhẹ cho vùng thả mục tiêu */
+    @keyframes pulseZone {
+      0%, 100% {
+        stroke-opacity: 0.75;
+        fill-opacity: 0.14;
+      }
+      50% {
+        stroke-opacity: 1;
+        fill-opacity: 0.28;
+      }
+    }
+
+    .drop-zone-active {
+      animation: pulseZone 1.8s infinite ease-in-out;
+      cursor: pointer;
+    }
+
+    .drop-zone-hover {
+      fill: #10b981 !important;
+      fill-opacity: 0.35 !important;
+      stroke: #059669 !important;
+      stroke-width: 3 !important;
+      stroke-dasharray: none !important;
+    }
+
+    .item-selected {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22);
+      transform: translateY(-2px);
+    }
+
+    @keyframes shakeCard {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-5px); }
+      40%, 80% { transform: translateX(5px); }
+    }
+
+    .shake-card {
+      animation: shakeCard 0.32s ease-in-out;
+    }
+
+    /* Hiệu ứng giọt dung dịch rơi thẳng đứng từ đầu nhọn burette */
+    @keyframes dropFall {
+      0% {
+        transform: translateY(0px) scale(0.55);
+        opacity: 0.95;
+      }
+      18% {
+        transform: translateY(4px) scale(1);
+        opacity: 1;
+      }
+      88% {
+        transform: translateY(var(--fall-dist, 60px)) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(calc(var(--fall-dist, 60px) + 5px)) scale(0.35);
+        opacity: 0;
+      }
+    }
+
+    .falling-drop {
+      transform-box: fill-box;
+      transform-origin: 50% 0%;
+      animation: dropFall 0.4s cubic-bezier(0.45, 0.05, 0.85, 0.65) forwards;
+    }
+
+    @keyframes surfaceRipple {
+      0% {
+        rx: 2;
+        ry: 0.8;
+        opacity: 0.85;
+      }
+      100% {
+        rx: 14;
+        ry: 3.2;
+        opacity: 0;
+      }
+    }
+
+    .liquid-ripple {
+      animation: surfaceRipple 0.45s ease-out forwards;
+    }
+
+    /* Hiệu ứng lắc bình tam giác */
+    @keyframes swirlFlask {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-4deg); }
+      75% { transform: rotate(4deg); }
+    }
+
+    .flask-swirling {
+      transform-origin: 224px 455px;
+      animation: swirlFlask 0.35s ease-in-out 2;
+    }
+
+    /* Thẻ kéo nổi theo con trỏ / ngón tay */
+    #drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) scale(1.06);
+      transition: transform 0.08s ease-out;
+      filter: drop-shadow(0 12px 20px rgba(15, 23, 42, 0.25));
+    }
+
+    /* Custom scrollbar gọn gàng */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="text-slate-800 flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- THANH TIÊU ĐỀ PHÒNG THÍ NGHIỆM HÓA HỌC 11                             -->
+  <!-- ===================================================================== -->
+  <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 shadow-sm shrink-0">
+    <div class="max-w-7xl mx-auto px-2.5 sm:px-6 py-1.5 lg:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2">
+      <!-- Logo & Tên bài học -->
+      <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-teal-500 to-blue-600 text-white flex items-center justify-center shadow-md shrink-0">
+          <!-- Icon Bình tam giác -->
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 3h6M10 3v5.5L4.5 18a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 8.5V3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M7.2 15h9.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">Hóa 11</span>
+            <span class="hidden sm:inline-block text-xs text-slate-500 font-medium">Thực hành chuẩn độ acid – base</span>
+          </div>
+          <h1 class="text-xs sm:text-lg font-extrabold text-slate-900 leading-tight truncate">
+            Thí nghiệm mô phỏng chuẩn độ acid - base
+          </h1>
+        </div>
+      </div>
+
+      <!-- Điểm số & Các nút chức năng -->
+      <div class="flex items-center gap-1 sm:gap-2.5 shrink-0">
+        <!-- Bảng điểm -->
+        <div class="flex items-center gap-1 sm:gap-1.5 bg-amber-50 border border-amber-200 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl">
+          <span class="text-amber-500 text-sm sm:text-base">★</span>
+          <span class="text-[11px] sm:text-sm font-bold text-amber-900"><span id="score-display">100</span><span class="hidden sm:inline"> điểm</span></span>
+        </div>
+
+        <!-- Nút Tài liệu -->
+        <button id="btn-theory" type="button" class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] sm:text-sm font-semibold transition flex items-center gap-1 sm:gap-1.5 cursor-pointer">
+          <span>📖</span>
+          <span>Tài liệu</span>
+        </button>
+
+        <!-- Nút Âm thanh -->
+        <button id="btn-sound" type="button" title="Bật/Tắt âm thanh" class="p-1.5 sm:p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-base transition cursor-pointer">
+          <span id="sound-icon">🔊</span>
+        </button>
+
+        <!-- Nút Làm lại -->
+        <button id="btn-reset" type="button" title="Lắp ráp lại từ đầu" class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition flex items-center gap-1 cursor-pointer">
+          <span>↺</span>
+          <span class="hidden sm:inline">Làm lại</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- KHU VỰC CHÍNH: BÀN THÍ NGHIỆM (TRÁI) & KHAY DỤNG CỤ / HƯỚNG DẪN (PHẢI) -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 min-h-0 max-w-7xl w-full mx-auto px-2 sm:px-6 py-1.5 lg:py-4 flex flex-col lg:grid lg:grid-cols-12 gap-1.5 lg:gap-4 overflow-hidden lg:overflow-visible lg:items-start">
+
+    <!-- CỘT TRÁI (7/12): BÀN THÍ NGHIỆM TRỰC QUAN (SVG GIỐNG HÌNH 3.2) -->
+    <section class="flex-1 min-h-0 lg:flex-none lg:col-span-7 bg-white rounded-2xl shadow-md border border-slate-200/90 overflow-hidden flex flex-col">
+      <!-- Thanh trạng thái bàn thí nghiệm -->
+      <div class="px-2.5 py-1.5 lg:px-4 lg:py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-1.5 shrink-0">
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+          <span class="text-[11px] sm:text-sm font-bold text-slate-700 truncate">Bàn Thí Nghiệm</span>
+        </div>
+        <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs shrink-0">
+          <span id="step-badge" class="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-indigo-100 text-indigo-800 font-bold">
+            Giai đoạn 1/3: Lắp đặt dụng cụ
+          </span>
+          <button id="btn-hint" type="button" class="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold transition cursor-pointer">
+            💡 Gợi ý
+          </button>
+        </div>
+      </div>
+
+      <!-- Khung SVG mô phỏng bộ dụng cụ thí nghiệm -->
+      <div class="relative flex-1 min-h-0 w-full bg-gradient-to-b from-sky-50/50 via-white to-slate-100/70 flex items-center justify-center p-1 sm:p-2 lg:p-4 overflow-hidden">
+        <svg id="lab-svg" viewBox="0 0 600 510" class="max-h-full w-auto max-w-full lg:w-full lg:max-w-[620px] lg:h-auto select-none">
+          <defs>
+            <!-- Gradient kim loại giá thí nghiệm -->
+            <linearGradient id="metalGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#94a3b8" />
+              <stop offset="45%" stop-color="#cbd5e1" />
+              <stop offset="100%" stop-color="#64748b" />
+            </linearGradient>
+            <!-- Gradient mặt bàn thí nghiệm -->
+            <linearGradient id="benchGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#cbd5e1" />
+              <stop offset="100%" stop-color="#94a3b8" />
+            </linearGradient>
+            <!-- Gradient thủy tinh -->
+            <linearGradient id="glassGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#e2e8f0" stop-opacity="0.55" />
+              <stop offset="30%" stop-color="#ffffff" stop-opacity="0.8" />
+              <stop offset="70%" stop-color="#f1f5f9" stop-opacity="0.35" />
+              <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0.6" />
+            </linearGradient>
+            <!-- ClipPath bên trong bình tam giác để dung dịch luôn nằm gọn trong bình -->
+            <clipPath id="flaskInteriorClip">
+              <path d="M 212 394 L 236 394 L 265 447 Q 268 455 258 455 L 190 455 Q 180 455 183 447 Z" />
+            </clipPath>
+            <!-- ClipPath bên trong ống burette -->
+            <clipPath id="buretteInteriorClip">
+              <rect x="217" y="42" width="14" height="270" rx="1" />
+            </clipPath>
+          </defs>
+
+          <!-- Nền lưới phòng thí nghiệm mờ -->
+          <g stroke="#e2e8f0" stroke-width="1" opacity="0.55">
+            <line x1="40" y1="80" x2="560" y2="80" />
+            <line x1="40" y1="160" x2="560" y2="160" />
+            <line x1="40" y1="240" x2="560" y2="240" />
+            <line x1="40" y1="320" x2="560" y2="320" />
+            <line x1="40" y1="400" x2="560" y2="400" />
+          </g>
+
+          <!-- Mặt bàn thí nghiệm -->
+          <rect x="24" y="472" width="552" height="18" rx="6" fill="url(#benchGrad)" stroke="#475569" stroke-width="1.5" />
+          <text x="42" y="485" font-size="10" font-weight="700" fill="#334155" letter-spacing="0.5">MẶT BÀN THÍ NGHIỆM</text>
+
+          <!-- =============================================================== -->
+          <!-- CÁC VÙNG VỊ TRÍ TRUNG TÍNH (KHÔNG LỘ ĐÁP ÁN TRƯỚC)              -->
+          <!-- =============================================================== -->
+          <!-- 1. Vị trí đặt Giá thí nghiệm (đế & thân trục bên trái) -->
+          <g id="zone-stand" class="drop-zone drop-zone-active" data-target="stand">
+            <rect x="68" y="215" width="98" height="255" rx="14" fill="#3b82f6" fill-opacity="0.1" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6 4" />
+            <circle cx="117" cy="342" r="15" fill="#ffffff" stroke="#3b82f6" stroke-width="1.8" />
+            <text x="117" y="347" text-anchor="middle" font-size="14" font-weight="800" fill="#2563eb">?</text>
+          </g>
+
+          <!-- 2. Vị trí gắn Kẹp burette trên trục giá -->
+          <g id="zone-clamp" class="drop-zone drop-zone-active" data-target="clamp">
+            <rect x="110" y="124" width="88" height="80" rx="14" fill="#3b82f6" fill-opacity="0.1" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6 4" />
+            <circle cx="154" cy="164" r="14" fill="#ffffff" stroke="#3b82f6" stroke-width="1.8" />
+            <text x="154" y="169" text-anchor="middle" font-size="14" font-weight="800" fill="#2563eb">?</text>
+          </g>
+
+          <!-- 3. Vị trí lắp Ống Burette thẳng đứng -->
+          <g id="zone-burette" class="drop-zone drop-zone-active" data-target="burette">
+            <rect x="204" y="28" width="44" height="328" rx="12" fill="#3b82f6" fill-opacity="0.1" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6 4" />
+            <circle cx="226" cy="192" r="14" fill="#ffffff" stroke="#3b82f6" stroke-width="1.8" />
+            <text x="226" y="197" text-anchor="middle" font-size="14" font-weight="800" fill="#2563eb">?</text>
+          </g>
+
+          <!-- 4. Vị trí đặt Bình tam giác phía dưới đầu nhọn burette -->
+          <g id="zone-flask" class="drop-zone drop-zone-active" data-target="flask">
+            <rect x="176" y="364" width="96" height="94" rx="14" fill="#3b82f6" fill-opacity="0.1" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6 4" />
+            <circle cx="224" cy="411" r="14" fill="#ffffff" stroke="#3b82f6" stroke-width="1.8" />
+            <text x="224" y="416" text-anchor="middle" font-size="14" font-weight="800" fill="#2563eb">?</text>
+          </g>
+
+          <!-- =============================================================== -->
+          <!-- CÁC DỤNG CỤ ĐÃ LẮP RÁP (MÔ PHỎNG CHÍNH XÁC HÌNH 3.2)            -->
+          <!-- =============================================================== -->
+
+          <!-- BỘ PHẬN 1: GIÁ THÍ NGHIỆM (ĐẾ + TRỤC ĐỨNG) -->
+          <g id="part-stand" class="hidden">
+            <!-- Đế giá thí nghiệm -->
+            <rect x="68" y="458" width="232" height="13" rx="3" fill="url(#metalGrad)" stroke="#334155" stroke-width="1.8" />
+            <!-- Khớp nối trục -->
+            <rect x="145" y="451" width="14" height="7" rx="1.5" fill="#64748b" stroke="#334155" stroke-width="1.5" />
+            <!-- Thanh trục thẳng đứng -->
+            <rect x="148" y="46" width="8" height="405" rx="2" fill="url(#metalGrad)" stroke="#334155" stroke-width="1.8" />
+            <!-- Nắp đầu trục -->
+            <circle cx="152" cy="46" r="4.5" fill="#94a3b8" stroke="#334155" stroke-width="1.5" />
+          </g>
+
+          <!-- BỘ PHẬN 2: KẸP BURETTE HÌNH CHỮ X CÓ 4 ĐẦU BỌC XANH (GIỐNG HÌNH 3.2) -->
+          <g id="part-clamp" class="hidden">
+            <!-- Thanh ngang nối sang giữ thân burette -->
+            <rect x="154" y="160" width="66" height="9" rx="2" fill="#94a3b8" stroke="#334155" stroke-width="1.6" />
+            <!-- Ngàm kẹp ôm ống burette -->
+            <rect x="213" y="156" width="22" height="17" rx="3" fill="#64748b" stroke="#334155" stroke-width="1.6" />
+            <!-- Càng chữ X cong đặc trưng trong Hình 3.2 -->
+            <path d="M 110 132 Q 152 165 194 132" fill="none" stroke="#cbd5e1" stroke-width="9" stroke-linecap="round" />
+            <path d="M 110 132 Q 152 165 194 132" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" />
+
+            <path d="M 110 198 Q 152 165 194 198" fill="none" stroke="#cbd5e1" stroke-width="9" stroke-linecap="round" />
+            <path d="M 110 198 Q 152 165 194 198" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" />
+
+            <!-- Ốc vặn trung tâm kẹp -->
+            <circle cx="152" cy="165" r="11" fill="#cbd5e1" stroke="#334155" stroke-width="1.8" />
+            <circle cx="152" cy="165" r="4.5" fill="#64748b" />
+
+            <!-- 4 nút bọc cao su màu xanh dương ở 4 đầu kẹp giống Hình 3.2 -->
+            <circle cx="108" cy="131" r="6.5" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1.6" />
+            <circle cx="196" cy="131" r="6.5" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1.6" />
+            <circle cx="108" cy="199" r="6.5" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1.6" />
+            <circle cx="196" cy="199" r="6.5" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1.6" />
+          </g>
+
+          <!-- BỘ PHẬN 3: BÌNH TAM GIÁC 100 mL -->
+          <g id="part-flask" class="hidden">
+            <!-- Dung dịch bên trong bình tam giác (clip theo lòng bình) -->
+            <g clip-path="url(#flaskInteriorClip)">
+              <rect id="flask-liquid-rect" x="175" y="458" width="98" height="0" fill="#bae6fd" fill-opacity="0.55" />
+              <!-- Mặt thoáng dung dịch -->
+              <line id="flask-meniscus" x1="180" y1="458" x2="268" y2="458" stroke="#64748b" stroke-width="1.4" opacity="0" />
+            </g>
+
+            <!-- Thân thủy tinh bình tam giác 100 mL -->
+            <path d="M 211 368 L 211 394 L 182 447 Q 179 456 189 456 L 259 456 Q 269 456 266 447 L 237 394 L 237 368"
+                  fill="url(#glassGrad)" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+            <!-- Miệng bình tam giác -->
+            <rect x="208" y="365" width="32" height="4.5" rx="2" fill="#e2e8f0" stroke="#334155" stroke-width="1.8" />
+            <!-- Vạch chia dung tích 100 mL trên thân bình -->
+            <line x1="216" y1="418" x2="232" y2="418" stroke="#64748b" stroke-width="1.2" />
+            <!-- Vùng thả hóa chất cho Bình tam giác (hiện ở Giai đoạn 2 - nhãn trung tính) -->
+            <g id="zone-flask-chem" class="drop-zone hidden" data-target="flask-chem">
+              <rect x="174" y="362" width="100" height="98" rx="14" fill="#0284c7" fill-opacity="0.12" stroke="#0284c7" stroke-width="2.2" stroke-dasharray="5 4" />
+              <circle cx="224" cy="411" r="13" fill="#ffffff" stroke="#0284c7" stroke-width="1.6" />
+              <text x="224" y="416" text-anchor="middle" font-size="13" font-weight="800" fill="#0369a1">?</text>
+            </g>
+          </g>
+
+          <!-- GIỌT DUNG DỊCH RƠI KHI CHUẨN ĐỘ -->
+          <g id="drops-container"></g>
+
+          <!-- BỘ PHẬN 4: ỐNG BURETTE 25 mL & KHOÁ BURETTE -->
+          <g id="part-burette" class="hidden">
+            <!-- Dung dịch NaOH bên trong burette -->
+            <g clip-path="url(#buretteInteriorClip)">
+              <rect id="burette-liquid-rect" x="217" y="312" width="14" height="0" fill="#bae6fd" fill-opacity="0.65" />
+              <!-- Mặt khum lõm (meniscus) tại vạch chia -->
+              <path id="burette-meniscus" d="M 217 56 Q 224 59 231 56" fill="none" stroke="#0284c7" stroke-width="1.6" opacity="0" />
+            </g>
+
+            <!-- Ống thủy tinh burette -->
+            <rect x="216" y="36" width="16" height="276" fill="url(#glassGrad)" stroke="#334155" stroke-width="1.8" />
+            <!-- Miệng trên burette -->
+            <rect x="213" y="32" width="22" height="4.5" rx="2" fill="#e2e8f0" stroke="#334155" stroke-width="1.8" />
+
+            <!-- Các vạch chia độ từ 0 đến 25 mL (giống hình minh họa) -->
+            <g id="burette-ticks" stroke="#334155" stroke-width="1.1"></g>
+
+            <!-- Phần thuôn dưới burette dẫn tới khoá -->
+            <path d="M 216 312 L 220 325 L 228 325 L 232 312 Z" fill="#e2e8f0" stroke="#334155" stroke-width="1.6" />
+
+            <!-- Đầu nhọn burette phía dưới khoá -->
+            <path d="M 221 339 L 222.5 362 L 225.5 362 L 227 339 Z" fill="#e2e8f0" stroke="#334155" stroke-width="1.5" />
+
+            <!-- KHOÁ BURETTE (MÀU ĐỎ ĐẶC TRƯNG GIỐNG HÌNH 3.2 - CÓ THỂ BẤM ĐÓNG/MỞ) -->
+            <g id="stopcock-group" class="cursor-pointer" transform="translate(224, 332)">
+              <!-- Thân ổ khoá thủy tinh -->
+              <rect x="-8" y="-6" width="16" height="12" rx="2" fill="#cbd5e1" stroke="#334155" stroke-width="1.6" />
+              <!-- Tay vặn khoá màu đỏ (Ngang 0° = Đóng, Nghiêng 45° = Nhỏ chậm, Dọc 90° = Nhỏ nhanh) -->
+              <g id="stopcock-handle" style="transition: transform 0.25s ease;">
+                <rect x="-17" y="-4.5" width="34" height="9" rx="2.5" fill="#b91c1c" stroke="#450a0a" stroke-width="1.5" />
+                <circle cx="0" cy="0" r="3.5" fill="#ef4444" stroke="#450a0a" stroke-width="1.2" />
+              </g>
+            </g>
+
+            <!-- Vùng thả hóa chất cho Burette (hiện ở Giai đoạn 2 - nhãn trung tính) -->
+            <g id="zone-burette-chem" class="drop-zone hidden" data-target="burette-chem">
+              <rect x="198" y="26" width="52" height="295" rx="12" fill="#0284c7" fill-opacity="0.12" stroke="#0284c7" stroke-width="2.2" stroke-dasharray="5 4" />
+              <circle cx="224" cy="174" r="13" fill="#ffffff" stroke="#0284c7" stroke-width="1.6" />
+              <text x="224" y="179" text-anchor="middle" font-size="13" font-weight="800" fill="#0369a1">?</text>
+            </g>
+          </g>
+
+          <!-- =============================================================== -->
+          <!-- ĐƯỜNG DẪN CHÚ THÍCH HÌNH 3.2 (ẨN BAN ĐẦU, CHỈ HIỆN KHI LÀM ĐÚNG) -->
+          <!-- =============================================================== -->
+          <g id="callouts-group">
+            <!-- Chú thích 1: Burette chứa dung dịch NaOH -->
+            <g id="callout-burette" opacity="0" style="transition: opacity 0.45s;">
+              <line x1="233" y1="62" x2="345" y2="62" stroke="#334155" stroke-width="1.6" />
+              <circle cx="233" cy="62" r="3" fill="#0284c7" />
+              <text x="353" y="58" font-size="14" font-weight="700" fill="#0f172a">Burette chứa</text>
+              <text x="353" y="76" font-size="14" font-weight="700" fill="#0284c7">dung dịch NaOH</text>
+            </g>
+
+            <!-- Chú thích 2: Khoá burette -->
+            <g id="callout-stopcock" opacity="0" style="transition: opacity 0.45s;">
+              <line x1="243" y1="332" x2="345" y2="332" stroke="#334155" stroke-width="1.6" />
+              <circle cx="243" cy="332" r="3" fill="#b91c1c" />
+              <text x="353" y="337" font-size="14" font-weight="700" fill="#0f172a">Khoá burette</text>
+              <text id="stopcock-status-text" x="353" y="354" font-size="11.5" font-weight="600" fill="#64748b">(Đang đóng)</text>
+            </g>
+
+            <!-- Chú thích 3: Bình tam giác chứa dung dịch HCl và phenolphthalein -->
+            <g id="callout-flask" opacity="0" style="transition: opacity 0.45s;">
+              <line x1="252" y1="428" x2="345" y2="428" stroke="#334155" stroke-width="1.6" />
+              <circle cx="252" cy="428" r="3" fill="#db2777" />
+              <text x="353" y="423" font-size="14" font-weight="700" fill="#0f172a">Bình tam giác chứa dung dịch</text>
+              <text x="353" y="441" font-size="14" font-weight="700" fill="#db2777">HCl và phenolphthalein</text>
+            </g>
+          </g>
+        </svg>
+
+        <!-- Bảng hiển thị số đọc thể tích Burette (hiện ở Giai đoạn 3) -->
+        <div id="burette-readout-card" class="hidden absolute top-1.5 right-1.5 lg:top-3 lg:right-3 bg-white/95 backdrop-blur border border-slate-300 rounded-xl p-1.5 lg:p-2.5 shadow-md text-right">
+          <div class="text-[9px] lg:text-[11px] font-bold uppercase text-slate-500">NaOH đã nhỏ</div>
+          <div class="text-base lg:text-xl font-extrabold text-blue-600 tabular-nums leading-tight">
+            <span id="vol-used-display">0.00</span> <span class="text-[10px] lg:text-xs font-bold text-slate-600">mL</span>
+          </div>
+          <div id="flask-color-status" class="text-[10px] lg:text-[11px] font-semibold text-slate-600 mt-0.5">
+            Màu dung dịch: Không màu
+          </div>
+        </div>
+      </div>
+
+      <!-- Thanh tiến trình 3 bước dưới đáy khung thí nghiệm -->
+      <div class="px-2 py-1 lg:px-4 lg:py-3 bg-slate-50 border-t border-slate-200 grid grid-cols-3 gap-1.5 lg:gap-2 text-[10px] lg:text-xs shrink-0">
+        <div id="prog-step-1" class="flex items-center gap-1.5 lg:gap-2 p-1 lg:p-2 rounded-lg lg:rounded-xl bg-blue-50 border border-blue-200 text-blue-900 font-bold">
+          <span class="w-4 h-4 lg:w-5 lg:h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] lg:text-[11px] shrink-0">1</span>
+          <span class="truncate">Lắp dụng cụ (<span id="count-apparatus">0</span>/4)</span>
+        </div>
+        <div id="prog-step-2" class="flex items-center gap-1.5 lg:gap-2 p-1 lg:p-2 rounded-lg lg:rounded-xl bg-slate-100 border border-slate-200 text-slate-500 font-semibold">
+          <span class="w-4 h-4 lg:w-5 lg:h-5 rounded-full bg-slate-400 text-white flex items-center justify-center text-[10px] lg:text-[11px] shrink-0">2</span>
+          <span class="truncate">Nạp hoá chất (<span id="count-chem">0</span>/3)</span>
+        </div>
+        <div id="prog-step-3" class="flex items-center gap-1.5 lg:gap-2 p-1 lg:p-2 rounded-lg lg:rounded-xl bg-slate-100 border border-slate-200 text-slate-500 font-semibold">
+          <span class="w-4 h-4 lg:w-5 lg:h-5 rounded-full bg-slate-400 text-white flex items-center justify-center text-[10px] lg:text-[11px] shrink-0">3</span>
+          <span class="truncate">Chuẩn độ thử</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- CỘT PHẢI (5/12): LỜI NHẮC GIÁO VIÊN & KHAY DỤNG CỤ / HÓA CHẤT         -->
+    <!-- ===================================================================== -->
+    <aside class="shrink-0 lg:col-span-5 flex flex-col gap-1.5 lg:gap-4">
+
+      <!-- Hộp thoại Giáo viên Hóa học 11 -->
+      <div id="teacher-box" class="bg-white rounded-xl lg:rounded-2xl p-2 lg:p-4 shadow-md border-l-4 border-teal-500 border-y border-r border-slate-200 transition-all">
+        <div class="flex items-start gap-2 lg:gap-3">
+          <!-- Avatar Giáo viên -->
+          <div class="w-8 h-8 lg:w-12 lg:h-12 rounded-xl lg:rounded-2xl bg-gradient-to-br from-teal-100 to-emerald-200 border border-teal-300 flex items-center justify-center text-base lg:text-2xl shrink-0 shadow-inner">
+            👩‍🏫
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2 mb-0.5 lg:mb-1">
+              <span class="text-[10px] lg:text-xs font-extrabold uppercase tracking-wider text-teal-700">Giáo viên Hóa học 11</span>
+              <span id="feedback-tag" class="text-[10px] lg:text-[11px] font-semibold px-1.5 lg:px-2 py-0.5 rounded-full bg-teal-50 text-teal-700">Thử thách</span>
+            </div>
+            <p id="teacher-message" class="max-h-[46px] overflow-y-auto lg:max-h-none lg:overflow-visible text-[11.5px] lg:text-sm text-slate-700 leading-snug lg:leading-relaxed font-medium">
+              Chào các em! Hãy quan sát <strong>Khay Dụng Cụ</strong> bên dưới và tự tay lắp ráp bộ dụng cụ chuẩn độ acid – base vào các vị trí <strong>(?)</strong> trên bàn thí nghiệm theo đúng trình tự an toàn nhé!
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Khay Dụng Cụ & Hóa Chất (Giai đoạn 1 & 2) -->
+      <div id="tray-panel" class="bg-white rounded-xl lg:rounded-2xl p-2 lg:p-4 shadow-md border border-slate-200 flex flex-col gap-1.5 lg:gap-3">
+        <div class="flex items-center justify-between gap-1">
+          <h2 id="tray-title" class="text-xs sm:text-base font-extrabold text-slate-800 flex items-center gap-1.5 lg:gap-2">
+            <span>🧰</span>
+            <span>Khay Dụng Cụ Thí Nghiệm</span>
+          </h2>
+          <span id="selection-indicator" class="text-[10px] lg:text-[11px] font-medium text-slate-500">Kéo thả hoặc chạm thẻ → chọn (?)</span>
+        </div>
+
+        <!-- Lưới thẻ Dụng cụ (4 cột ngang gọn gàng trên điện thoại dọc, 2x2 trên laptop/máy tính) -->
+        <div id="apparatus-grid" class="grid grid-cols-4 lg:grid-cols-2 gap-1.5 lg:gap-2.5">
+          <!-- Card 1: Ống Burette 25 mL -->
+          <div class="draggable-item group bg-slate-50 hover:bg-sky-50 border-2 border-slate-200 hover:border-sky-400 rounded-xl p-1.5 lg:p-3 flex flex-col items-center justify-center text-center cursor-grab active:cursor-grabbing transition shadow-xs"
+               data-id="burette" data-type="apparatus" data-label="Ống Burette 25 mL">
+            <div class="w-9 h-9 lg:w-14 lg:h-14 flex items-center justify-center mb-0.5 lg:mb-1.5">
+              <svg viewBox="0 0 64 64" class="w-8 h-8 lg:w-12 lg:h-12">
+                <rect x="28" y="6" width="8" height="36" fill="#e2e8f0" stroke="#334155" stroke-width="1.8"/>
+                <line x1="32" y1="12" x2="36" y2="12" stroke="#334155" stroke-width="1.2"/>
+                <line x1="32" y1="20" x2="36" y2="20" stroke="#334155" stroke-width="1.2"/>
+                <line x1="32" y1="28" x2="36" y2="28" stroke="#334155" stroke-width="1.2"/>
+                <line x1="32" y1="36" x2="36" y2="36" stroke="#334155" stroke-width="1.2"/>
+                <rect x="22" y="45" width="20" height="5" rx="1.5" fill="#b91c1c" stroke="#450a0a" stroke-width="1.4"/>
+                <path d="M 30 50 L 32 59 L 34 50 Z" fill="#cbd5e1" stroke="#334155" stroke-width="1.4"/>
+              </svg>
+            </div>
+            <span class="text-[10.5px] leading-tight lg:text-sm font-bold text-slate-800">Burette 25 mL</span>
+            <span class="hidden lg:block text-[11px] text-slate-500 mt-0.5">Có khoá burette</span>
+          </div>
+
+          <!-- Card 2: Bình tam giác 100 mL -->
+          <div class="draggable-item group bg-slate-50 hover:bg-purple-50 border-2 border-slate-200 hover:border-purple-400 rounded-xl p-1.5 lg:p-3 flex flex-col items-center justify-center text-center cursor-grab active:cursor-grabbing transition shadow-xs"
+               data-id="flask" data-type="apparatus" data-label="Bình tam giác 100 mL">
+            <div class="w-9 h-9 lg:w-14 lg:h-14 flex items-center justify-center mb-0.5 lg:mb-1.5">
+              <svg viewBox="0 0 64 64" class="w-8 h-8 lg:w-12 lg:h-12">
+                <path d="M 26 10 L 26 24 L 14 50 Q 12 55 18 55 L 46 55 Q 52 55 50 50 L 38 24 L 38 10 Z"
+                      fill="#f1f5f9" stroke="#334155" stroke-width="2" stroke-linejoin="round"/>
+                <rect x="24" y="8" width="16" height="3" rx="1" fill="#cbd5e1" stroke="#334155" stroke-width="1.6"/>
+              </svg>
+            </div>
+            <span class="text-[10.5px] leading-tight lg:text-sm font-bold text-slate-800">Bình tam giác</span>
+            <span class="hidden lg:block text-[11px] text-slate-500 mt-0.5">Loại 100 mL</span>
+          </div>
+
+          <!-- Card 3: Giá thí nghiệm -->
+          <div class="draggable-item group bg-slate-50 hover:bg-blue-50 border-2 border-slate-200 hover:border-blue-400 rounded-xl p-1.5 lg:p-3 flex flex-col items-center justify-center text-center cursor-grab active:cursor-grabbing transition shadow-xs"
+               data-id="stand" data-type="apparatus" data-label="Giá thí nghiệm">
+            <div class="w-9 h-9 lg:w-14 lg:h-14 flex items-center justify-center mb-0.5 lg:mb-1.5">
+              <svg viewBox="0 0 64 64" class="w-8 h-8 lg:w-12 lg:h-12">
+                <rect x="10" y="54" width="44" height="5" rx="1.5" fill="#94a3b8" stroke="#334155" stroke-width="2"/>
+                <rect x="26" y="8" width="4" height="46" rx="1" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
+              </svg>
+            </div>
+            <span class="text-[10.5px] leading-tight lg:text-sm font-bold text-slate-800">Giá thí nghiệm</span>
+            <span class="hidden lg:block text-[11px] text-slate-500 mt-0.5">Đế & trục đứng</span>
+          </div>
+
+          <!-- Card 4: Kẹp burette -->
+          <div class="draggable-item group bg-slate-50 hover:bg-teal-50 border-2 border-slate-200 hover:border-teal-400 rounded-xl p-1.5 lg:p-3 flex flex-col items-center justify-center text-center cursor-grab active:cursor-grabbing transition shadow-xs"
+               data-id="clamp" data-type="apparatus" data-label="Kẹp burette">
+            <div class="w-9 h-9 lg:w-14 lg:h-14 flex items-center justify-center mb-0.5 lg:mb-1.5">
+              <svg viewBox="0 0 64 64" class="w-8 h-8 lg:w-12 lg:h-12">
+                <path d="M 14 16 Q 32 32 50 16" fill="none" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>
+                <path d="M 14 16 Q 32 32 50 16" fill="none" stroke="#334155" stroke-width="1.5"/>
+                <path d="M 14 48 Q 32 32 50 48" fill="none" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>
+                <path d="M 14 48 Q 32 32 50 48" fill="none" stroke="#334155" stroke-width="1.5"/>
+                <circle cx="32" cy="32" r="5" fill="#94a3b8" stroke="#334155" stroke-width="1.5"/>
+                <circle cx="13" cy="15" r="4" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1.2"/>
+                <circle cx="51" cy="15" r="4" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1.2"/>
+                <circle cx="13" cy="49" r="4" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1.2"/>
+                <circle cx="51" cy="49" r="4" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1.2"/>
+              </svg>
+            </div>
+            <span class="text-[10.5px] leading-tight lg:text-sm font-bold text-slate-800">Kẹp burette</span>
+            <span class="hidden lg:block text-[11px] text-slate-500 mt-0.5">Kẹp càng giữ ống</span>
+          </div>
+        </div>
+
+        <!-- Lưới thẻ Hóa chất & Chỉ thị (4 cột ngang trên điện thoại dọc, 2x2 trên laptop/máy tính) -->
+        <div id="chemicals-grid" class="hidden grid-cols-4 lg:grid-cols-2 gap-1.5 lg:gap-2.5">
+          <!-- Hóa chất 1: Dung dịch NaOH -->
+          <div class="draggable-item group bg-sky-50/70 hover:bg-sky-100 border-2 border-sky-200 hover:border-sky-500 rounded-xl p-1.5 lg:p-3 flex flex-col items-center justify-center text-center cursor-grab active:cursor-grabbing transition"
+               data-id="naoh" data-type="chemical" data-label="Dung dịch NaOH (~0,1 M)">
+            <div class="w-8 h-9 lg:w-12 lg:h-14 flex items-center justify-center mb-0.5 lg:mb-1">
+              <svg viewBox="0 0 56 64" class="w-7 h-8 lg:w-11 lg:h-12">
+                <rect x="21" y="6" width="14" height="7" rx="1.5" fill="#0284c7" stroke="#0f172a" stroke-width="1.6"/>
+                <path d="M 18 13 L 14 22 L 14 54 Q 14 58 18 58 L 38 58 Q 42 58 42 54 L 42 22 L 38 13 Z" fill="#e0f2fe" stroke="#0f172a" stroke-width="1.8"/>
+                <rect x="17" y="30" width="22" height="18" rx="2" fill="#ffffff" stroke="#0284c7" stroke-width="1.2"/>
+                <text x="28" y="42" text-anchor="middle" font-size="9" font-weight="800" fill="#0369a1">NaOH</text>
+              </svg>
+            </div>
+            <span class="text-[10.5px] leading-tight lg:text-sm font-extrabold text-sky-900">NaOH</span>
+            <span class="hidden lg:block text-[11px] text-sky-700 mt-0.5">Chưa biết C<sub>M</sub> (~0,1 M)</span>
+          </div>
+
+          <!-- Hóa chất 2: Dung dịch chuẩn HCl 0,1 M -->
+          <div class="draggable-item group bg-amber-50/70 hover:bg-amber-100 border-2 border-amber-200 hover:border-amber-500 rounded-xl p-1.5 lg:p-3 flex flex-col items-center justify-center text-center cursor-grab active:cursor-grabbing transition"
+               data-id="hcl" data-type="chemical" data-label="Dung dịch chuẩn HCl 0,1 M">
+            <div class="w-8 h-9 lg:w-12 lg:h-14 flex items-center justify-center mb-0.5 lg:mb-1">
+              <svg viewBox="0 0 56 64" class="w-7 h-8 lg:w-11 lg:h-12">
+                <rect x="21" y="6" width="14" height="7" rx="1.5" fill="#d97706" stroke="#0f172a" stroke-width="1.6"/>
+                <path d="M 18 13 L 14 22 L 14 54 Q 14 58 18 58 L 38 58 Q 42 58 42 54 L 42 22 L 38 13 Z" fill="#fef3c7" stroke="#0f172a" stroke-width="1.8"/>
+                <rect x="17" y="30" width="22" height="18" rx="2" fill="#ffffff" stroke="#d97706" stroke-width="1.2"/>
+                <text x="28" y="42" text-anchor="middle" font-size="9.5" font-weight="800" fill="#b45309">HCl</text>
+              </svg>
+            </div>
+            <span class="text-[10.5px] leading-tight lg:text-sm font-extrabold text-amber-900">HCl 0,1 M</span>
+            <span class="hidden lg:block text-[11px] text-amber-700 mt-0.5">Dung dịch chuẩn</span>
+          </div>
+
+          <!-- Hóa chất 3: Chất chỉ thị Phenolphthalein -->
+          <div class="draggable-item group bg-pink-50/70 hover:bg-pink-100 border-2 border-pink-200 hover:border-pink-500 rounded-xl p-1.5 lg:p-3 flex flex-col items-center justify-center text-center cursor-grab active:cursor-grabbing transition"
+               data-id="phenolphthalein" data-type="chemical" data-label="Phenolphthalein">
+            <div class="w-8 h-9 lg:w-12 lg:h-14 flex items-center justify-center mb-0.5 lg:mb-1">
+              <svg viewBox="0 0 56 64" class="w-7 h-8 lg:w-11 lg:h-12">
+                <!-- Lọ nhỏ giọt -->
+                <path d="M 24 4 Q 28 1 32 4 L 32 13 L 24 13 Z" fill="#db2777" stroke="#0f172a" stroke-width="1.5"/>
+                <rect x="21" y="13" width="14" height="5" rx="1" fill="#334155"/>
+                <rect x="17" y="18" width="22" height="38" rx="4" fill="#fce7f3" stroke="#0f172a" stroke-width="1.8"/>
+                <rect x="19" y="29" width="18" height="16" rx="1.5" fill="#ffffff" stroke="#db2777" stroke-width="1.2"/>
+                <text x="28" y="40" text-anchor="middle" font-size="8" font-weight="800" fill="#be185d">PP 1%</text>
+              </svg>
+            </div>
+            <span class="text-[10px] leading-tight lg:text-sm font-extrabold text-pink-900">Phenolphthalein</span>
+            <span class="hidden lg:block text-[11px] text-pink-700 mt-0.5">Chất chỉ thị (2 giọt)</span>
+          </div>
+
+          <!-- Hóa chất gây nhiễu sư phạm: Quỳ tím -->
+          <div class="draggable-item group bg-indigo-50/50 hover:bg-indigo-100 border-2 border-indigo-200 hover:border-indigo-400 rounded-xl p-1.5 lg:p-3 flex flex-col items-center justify-center text-center cursor-grab active:cursor-grabbing transition"
+               data-id="litmus" data-type="chemical" data-label="Chất chỉ thị Quỳ tím">
+            <div class="w-8 h-9 lg:w-12 lg:h-14 flex items-center justify-center mb-0.5 lg:mb-1">
+              <svg viewBox="0 0 56 64" class="w-7 h-8 lg:w-11 lg:h-12">
+                <path d="M 24 4 Q 28 1 32 4 L 32 13 L 24 13 Z" fill="#6366f1" stroke="#0f172a" stroke-width="1.5"/>
+                <rect x="21" y="13" width="14" height="5" rx="1" fill="#334155"/>
+                <rect x="17" y="18" width="22" height="38" rx="4" fill="#e0e7ff" stroke="#0f172a" stroke-width="1.8"/>
+                <rect x="19" y="29" width="18" height="16" rx="1.5" fill="#ffffff" stroke="#6366f1" stroke-width="1.2"/>
+                <text x="28" y="40" text-anchor="middle" font-size="8" font-weight="800" fill="#4338ca">Quỳ</text>
+              </svg>
+            </div>
+            <span class="text-[10.5px] leading-tight lg:text-sm font-extrabold text-indigo-900">Quỳ tím</span>
+            <span class="hidden lg:block text-[11px] text-indigo-700 mt-0.5">Chỉ thị acid – base</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bảng Điều Khiển Chuẩn Độ (Giai đoạn 3 - Mở khóa sau khi lắp đúng Hình 3.2) -->
+      <div id="titration-panel" class="hidden bg-white rounded-xl lg:rounded-2xl p-2.5 lg:p-4 shadow-md border-2 border-pink-300 flex-col gap-1.5 lg:gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs sm:text-base font-extrabold text-pink-900 flex items-center gap-1.5 lg:gap-2">
+            <span>🧪</span>
+            <span>Thực Hành Mở Khoá Chuẩn Độ</span>
+          </h2>
+          <span class="text-[10px] lg:text-xs font-bold px-2 lg:px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-800">Mục tiêu: Hồng nhạt</span>
+        </div>
+
+        <p class="text-[11px] lg:text-xs text-slate-600 leading-snug lg:leading-relaxed">
+          Bấm <strong>"Nhỏ nhanh"</strong> hoặc <strong>"Nhỏ chậm"</strong> để NaOH tự chảy và lắc đều bình; khi thấy <strong>màu hồng nhạt bền trong 20 giây</strong> thì bấm <strong>"Khoá burette"</strong> rồi bấm <strong>"Kết quả"</strong>!
+        </p>
+
+        <!-- Hàng 1: Chọn tốc độ nhỏ giọt tự động & lắc bình -->
+        <div class="grid grid-cols-3 gap-1.5 lg:gap-2">
+          <button id="btn-drip-slow" type="button" class="py-2.5 px-1.5 lg:px-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1 cursor-pointer">
+            <span>💧</span>
+            <span>Nhỏ chậm</span>
+          </button>
+
+          <button id="btn-drip-fast" type="button" class="py-2.5 px-1.5 lg:px-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1 cursor-pointer">
+            <span>⚡</span>
+            <span>Nhỏ nhanh</span>
+          </button>
+
+          <button id="btn-swirl" type="button" class="py-2.5 px-1.5 lg:px-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-300 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1 cursor-pointer">
+            <span>🔄</span>
+            <span>Lắc bình</span>
+          </button>
+        </div>
+
+        <!-- Hàng 2: Khoá burette (chỉ dừng dòng chảy) & Kết quả (kiểm tra điểm tương đương) -->
+        <div class="grid grid-cols-2 gap-1.5 lg:gap-2.5">
+          <button id="btn-lock-burette" type="button" class="py-2.5 px-2 lg:px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <span>🔒</span>
+            <span>Khoá burette</span>
+          </button>
+
+          <button id="btn-check-result" type="button" class="py-2.5 px-2 lg:px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <span>📊</span>
+            <span>Kết quả</span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between pt-1 border-t border-slate-100">
+          <span class="text-[11px] text-slate-500">Lỡ nhỏ quá tay bị hồng đậm?</span>
+          <button id="btn-retry-titration" type="button" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer">
+            Làm lại lượt nhỏ giọt ↺
+          </button>
+        </div>
+      </div>
+
+      <!-- Thẻ Tóm Tắt Nhanh Nguyên Tắc (Hiển thị trên máy tính/laptop; trên điện thoại xem trong nút Tài liệu) -->
+      <div class="hidden lg:block bg-slate-800 text-slate-100 rounded-2xl p-3.5 shadow-sm text-xs space-y-1.5">
+        <div class="font-bold text-teal-300 flex items-center gap-1.5">
+          <span>⚗️</span>
+          <span>Phương trình phản ứng chuẩn độ:</span>
+        </div>
+        <div class="bg-slate-900/80 rounded-xl py-2 px-3 text-center font-mono text-sm font-bold text-amber-300 tracking-wide">
+          HCl + NaOH → NaCl + H₂O
+        </div>
+        <div id="summary-hints-locked" class="text-slate-300 text-[11px] leading-relaxed">
+          • Hoàn thành lắp ráp bộ dụng cụ và bố trí đúng hoá chất để mở khoá sơ đồ chuẩn độ!
+        </div>
+        <div id="summary-hints-unlocked" class="hidden text-slate-300 text-[11px] leading-relaxed">
+          • <strong>Burette (trên):</strong> Chứa dung dịch NaOH (đổ đầy đến vạch 0).<br/>
+          • <strong>Bình tam giác (dưới):</strong> Chứa 10 mL HCl 0,1 M + 2 giọt phenolphthalein.
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Phần tử hiển thị bóng kéo theo con trỏ / ngón tay -->
+  <div id="drag-ghost" class="hidden bg-white/95 border-2 border-blue-500 rounded-xl px-3.5 py-2 shadow-xl flex items-center gap-2">
+    <span class="text-base">🧪</span>
+    <span id="drag-ghost-text" class="text-xs font-extrabold text-slate-800">Dụng cụ</span>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: LÝ THUYẾT & HƯỚNG DẪN TỪ BÀI GIẢNG PDF                       -->
+  <!-- ===================================================================== -->
+  <div id="modal-theory" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full max-h-[88vh] overflow-y-auto shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+          <span>📘</span>
+          <span>Tài Liệu Thực Hành Chuẩn Độ Acid – Base</span>
+        </h3>
+        <button id="close-theory" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-3 text-sm text-slate-700 leading-relaxed">
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3">
+          <div class="font-bold text-blue-900 mb-1">1. Nguyên tắc chuẩn độ</div>
+          <p>
+            Xác định nồng độ của dung dịch base mạnh (<strong>NaOH</strong>) chưa biết nồng độ bằng dung dịch acid mạnh đã biết nồng độ (<strong>HCl 0,1 M</strong>) dựa theo phản ứng trung hoà:
+          </p>
+          <p class="font-mono font-bold text-center text-blue-800 my-1.5">H⁺ + OH⁻ → H₂O</p>
+          <p>
+            Dùng chất chỉ thị <strong>phenolphthalein</strong>: trong dung dịch HCl không màu; tại điểm tương đương HCl vừa hết, thêm tiếp NaOH dung dịch chuyển sang <strong>màu hồng nhạt</strong>.
+          </p>
+        </div>
+
+        <div class="bg-teal-50 border border-teal-200 rounded-xl p-3">
+          <div class="font-bold text-teal-900 mb-1">2. Bố trí dụng cụ theo Hình 3.2</div>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><strong>Giá thí nghiệm & Kẹp burette:</strong> Giữ thẳng đứng ống burette loại 25 mL.</li>
+            <li><strong>Burette chứa dung dịch NaOH:</strong> Đổ đầy dung dịch NaOH đến vạch 0, đảm bảo không còn bọt khí.</li>
+            <li><strong>Khoá burette:</strong> Nằm ở phần dưới burette dùng để điều chỉnh tốc độ nhỏ giọt.</li>
+            <li><strong>Bình tam giác (100 mL):</strong> Đặt ngay dưới đầu nhọn burette, chứa <strong>10 mL dung dịch chuẩn HCl 0,1 M</strong> và <strong>2 giọt phenolphthalein</strong>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-2">
+        <button id="ok-theory" type="button" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm cursor-pointer">
+          Đã hiểu, quay lại thực hành!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: HOÀN THÀNH XUẤT SẮC & TÍNH NỒNG ĐỘ NaOH                      -->
+  <!-- ===================================================================== -->
+  <div id="modal-victory" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-pink-200 p-5 sm:p-6 space-y-4 text-center">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-pink-500 to-rose-500 text-white flex items-center justify-center text-3xl shadow-lg">
+        🏆
+      </div>
+      <div>
+        <span class="text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">
+          Hoàn thành thực hành Hóa học 11
+        </span>
+        <h3 class="text-xl font-extrabold text-slate-900 mt-2">
+          Chuẩn Độ Thành Công Điểm Tương Đương!
+        </h3>
+        <p class="text-sm text-slate-600 mt-1">
+          Em đã lắp đặt bộ dụng cụ chuẩn xác 100% như <strong>Hình 3.2</strong> và dừng chuẩn độ đúng lúc dung dịch xuất hiện màu hồng nhạt bền vững.
+        </p>
+      </div>
+
+      <!-- Bảng tính toán kết quả thực nghiệm -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-left text-xs sm:text-sm space-y-2.5">
+        <div class="font-bold text-slate-800 border-b border-slate-200 pb-1.5">📊 Số liệu thực nghiệm của em:</div>
+        <div class="flex justify-between">
+          <span class="text-slate-600">Thể tích dung dịch chuẩn HCl (0,1 M):</span>
+          <span class="font-bold text-slate-900">10,00 mL</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-600">Thể tích dung dịch NaOH đã dùng:</span>
+          <span id="summary-v-naoh" class="font-bold text-blue-600">10,00 mL</span>
+        </div>
+        <div class="text-[11px] text-slate-500 italic">
+          Công thức: C<sub>NaOH</sub> = (C<sub>HCl</sub> × V<sub>HCl</sub>) / V<sub>NaOH</sub>
+        </div>
+
+        <!-- Khu vực học sinh tự tính và điền nồng độ NaOH -->
+        <div id="calc-c-naoh-box" class="pt-2 border-t border-slate-200 space-y-2">
+          <label for="calc-c-naoh-input" class="block font-bold text-slate-800">
+            ✍️ Em hãy tính và điền nồng độ C<sub>M(NaOH)</sub> (làm tròn 3 chữ số thập phân):
+          </label>
+          <div class="flex items-center gap-2">
+            <input id="calc-c-naoh-input" type="text" inputmode="decimal" autocomplete="off" placeholder="VD: 0,100"
+                   class="flex-1 px-3 py-2 rounded-xl border-2 border-pink-300 bg-white focus:border-pink-500 focus:outline-none text-sm sm:text-base font-extrabold text-slate-900 tabular-nums" />
+            <span class="px-2.5 py-2 rounded-xl bg-slate-200/80 text-xs sm:text-sm font-extrabold text-slate-700">M</span>
+            <button id="btn-check-c-naoh" type="button" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white font-extrabold text-xs sm:text-sm shadow-sm cursor-pointer shrink-0">
+              Kiểm tra ✓
+            </button>
+          </div>
+          <div id="calc-c-naoh-feedback" class="hidden text-xs font-semibold rounded-lg p-2"></div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <button id="btn-play-again" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 text-white font-bold text-sm shadow-md cursor-pointer">
+          Chơi lại từ đầu ↺
+        </button>
+        <button id="btn-close-victory" type="button" class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer">
+          Xem lại mô hình
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: NHẬP THỂ TÍCH (mL) DUNG DỊCH NaOH VÀ HCl                     -->
+  <!-- ===================================================================== -->
+  <div id="modal-volume-input" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="volume-modal-card" class="bg-white rounded-2xl max-w-md w-full shadow-2xl border-2 border-blue-200 p-5 sm:p-6 space-y-4">
+      <div class="flex items-start gap-3">
+        <div id="volume-modal-icon" class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 border border-sky-200 flex items-center justify-center text-2xl shrink-0">
+          🧪
+        </div>
+        <div class="flex-1">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700">
+            Định lượng hoá chất
+          </span>
+          <h3 id="volume-modal-title" class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">
+            Nhập thể tích dung dịch
+          </h3>
+        </div>
+      </div>
+
+      <p id="volume-modal-desc" class="text-sm text-slate-700 leading-relaxed">
+        Em hãy nhập thể tích dung dịch cần dùng (đơn vị mL):
+      </p>
+
+      <div class="space-y-1.5">
+        <label for="volume-input-field" class="block text-xs font-bold text-slate-600">
+          Thể tích cần lấy (mL):
+        </label>
+        <div class="flex items-center gap-2">
+          <input id="volume-input-field" type="text" inputmode="decimal" autocomplete="off" placeholder="Nhập số mL..."
+                 class="flex-1 px-3.5 py-2.5 rounded-xl border-2 border-slate-300 focus:border-blue-500 focus:outline-none text-base font-extrabold text-slate-900 tabular-nums" />
+          <span class="px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-sm font-extrabold text-slate-700">
+            mL
+          </span>
+        </div>
+        <p id="volume-modal-error" class="hidden text-xs font-semibold text-rose-600 pt-1"></p>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btn-cancel-volume" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm cursor-pointer">
+          Huỷ
+        </button>
+        <button id="btn-confirm-volume" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-teal-600 hover:from-blue-700 hover:to-teal-700 text-white font-extrabold text-xs sm:text-sm shadow-md cursor-pointer">
+          Xác nhận nạp ✓
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIC TRÒ CHƠI & ÂM THANH PHÒNG THÍ NGHIỆM (JAVASCRIPT)               -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * BỘ TỔNG HỢP ÂM THANH PHÒNG THÍ NGHIỆM BẰNG WEB AUDIO API
+     * Không phụ thuộc tệp âm thanh ngoài, hoạt động mượt mà trên mọi trình duyệt.
+     */
+    class LabAudio {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playGlassClink() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1180, now);
+        osc.frequency.exponentialRampToValueAtTime(1680, now + 0.08);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.23);
+      }
+
+      playLiquidPour() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.linearRampToValueAtTime(580, now + 0.28);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.33);
+      }
+
+      playDrop() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(1120, now + 0.07);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      }
+
+      playError() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.linearRampToValueAtTime(145, now + 0.22);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      playSuccess() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, i) => {
+          const now = this.ctx.currentTime + i * 0.09;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.36);
+        });
+      }
+    }
+
+    const audio = new LabAudio();
+
+    /**
+     * CHỌN NGẪU NHIÊN THỂ TÍCH ĐIỂM TƯƠNG ĐƯƠNG (9,80 mL / 10,00 mL / 10,20 mL)
+     */
+    function pickRandomEquivalenceVolume() {
+      const candidates = [9.8, 10.0, 10.2];
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    /**
+     * TRẠNG THÁI CHÍNH CỦA TRÒ CHƠI THỰC HÀNH CHUẨN ĐỘ
+     */
+    const gameState = {
+      phase: 1, // 1: Lắp dụng cụ, 2: Nạp hóa chất, 3: Chuẩn độ thử
+      score: 100,
+      placedApparatus: {
+        stand: false,
+        clamp: false,
+        burette: false,
+        flask: false,
+      },
+      filledChemicals: {
+        naoh: false,            // Đã đổ NaOH vào burette
+        hcl: false,             // Đã cho 10 mL HCl vào bình tam giác
+        phenolphthalein: false, // Đã nhỏ 2 giọt phenolphthalein vào bình tam giác
+      },
+      stopcockOpen: false,
+      dripMode: null,           // 'slow' | 'fast' | null
+      volumeNaOHUsed: 0.0,      // mL NaOH đã nhỏ xuống bình tam giác
+      equivalenceVolume: pickRandomEquivalenceVolume(), // 9.8, 10.0 hoặc 10.2 mL
+      titrationChecked: false,  // Chỉ hiển thị kết quả đạt chuẩn / dư khi học sinh bấm nút Kết quả
+      expectedCNaOH: 0.1,       // Nồng độ NaOH chuẩn để đối chiếu khi học sinh tự điền kết quả
+      cNaOHSolved: false,       // Đánh dấu học sinh đã tính đúng nồng độ NaOH
+      flowInterval: null,
+      selectedItem: null,       // Hỗ trợ chạm-chọn ngoài kéo-thả
+      pendingVolumeChem: null,  // Hoá chất đang chờ học sinh nhập số mL ('naoh' hoặc 'hcl')
+    };
+
+    /**
+     * VẼ CÁC VẠCH CHIA ĐỘ TỪ 0 ĐẾN 25 mL TRÊN THÂN BURETTE
+     */
+    function initBuretteTicks() {
+      const ticksGroup = document.getElementById('burette-ticks');
+      if (!ticksGroup) return;
+      ticksGroup.innerHTML = '';
+      const ns = 'http://www.w3.org/2000/svg';
+
+      // Vạch 0 mL ở y = 56, vạch 25 mL ở y = 306 (mỗi 1 mL = 10px)
+      for (let ml = 0; ml <= 25; ml++) {
+        const y = 56 + ml * 10;
+        const isMajor = ml % 5 === 0;
+        const line = document.createElementNS(ns, 'line');
+        line.setAttribute('x1', isMajor ? '223' : '226');
+        line.setAttribute('y1', String(y));
+        line.setAttribute('x2', '232');
+        line.setAttribute('y2', String(y));
+        line.setAttribute('stroke-width', isMajor ? '1.3' : '0.9');
+        ticksGroup.appendChild(line);
+
+        if (isMajor) {
+          const label = document.createElementNS(ns, 'text');
+          label.setAttribute('x', '213');
+          label.setAttribute('y', String(y + 3));
+          label.setAttribute('text-anchor', 'end');
+          label.setAttribute('font-size', '7.5');
+          label.setAttribute('font-weight', '700');
+          label.setAttribute('fill', '#475569');
+          label.textContent = String(ml);
+          ticksGroup.appendChild(label);
+        }
+      }
+    }
+
+    /**
+     * CẬP NHẬT LỜI THOẠI GIÁO VIÊN HÓA HỌC 11
+     */
+    function setTeacherMessage(htmlText, tone = 'info') {
+      const box = document.getElementById('teacher-box');
+      const msg = document.getElementById('teacher-message');
+      const tag = document.getElementById('feedback-tag');
+
+      msg.innerHTML = htmlText;
+      box.classList.remove('border-teal-500', 'border-rose-500', 'border-emerald-500', 'border-amber-500');
+      tag.className = 'text-[10px] lg:text-[11px] font-semibold px-1.5 lg:px-2 py-0.5 rounded-full';
+
+      if (tone === 'error') {
+        box.classList.add('border-rose-500');
+        tag.classList.add('bg-rose-100', 'text-rose-700');
+        tag.textContent = 'Lưu ý an toàn';
+      } else if (tone === 'success') {
+        box.classList.add('border-emerald-500');
+        tag.classList.add('bg-emerald-100', 'text-emerald-700');
+        tag.textContent = 'Chính xác!';
+      } else if (tone === 'hint') {
+        box.classList.add('border-amber-500');
+        tag.classList.add('bg-amber-100', 'text-amber-800');
+        tag.textContent = 'Gợi ý';
+      } else {
+        box.classList.add('border-teal-500');
+        tag.classList.add('bg-teal-50', 'text-teal-700');
+        tag.textContent = 'Hướng dẫn';
+      }
+    }
+
+    /**
+     * CẬP NHẬT ĐIỂM SỐ
+     */
+    function updateScore(delta) {
+      gameState.score = Math.max(0, gameState.score + delta);
+      document.getElementById('score-display').textContent = String(gameState.score);
+    }
+
+    /**
+     * CHỌN / BỎ CHỌN THẺ DỤNG CỤ HOẶC HOÁ CHẤT (HỖ TRỢ THAO TÁC CHẠM 2 BƯỚC)
+     */
+    function selectCard(cardEl) {
+      document.querySelectorAll('.draggable-item').forEach((el) => el.classList.remove('item-selected'));
+      if (!cardEl) {
+        gameState.selectedItem = null;
+        return;
+      }
+      cardEl.classList.add('item-selected');
+      gameState.selectedItem = {
+        id: cardEl.dataset.id,
+        type: cardEl.dataset.type,
+        label: cardEl.dataset.label,
+        el: cardEl,
+      };
+    }
+
+    /**
+     * CẬP NHẬT MỰC CHẤT LỎNG TRONG BURETTE VÀ MÀU SẮC TRONG BÌNH TAM GIÁC
+     */
+    function updateLiquidsVisual() {
+      // 1. Mực NaOH trong burette (0 mL -> y = 56, height = 256; 25 mL -> y = 306, height = 6)
+      const buretteRect = document.getElementById('burette-liquid-rect');
+      const buretteMeniscus = document.getElementById('burette-meniscus');
+
+      if (gameState.filledChemicals.naoh) {
+        const topY = 56 + gameState.volumeNaOHUsed * 10;
+        const height = Math.max(4, 312 - topY);
+        buretteRect.setAttribute('y', String(topY));
+        buretteRect.setAttribute('height', String(height));
+        buretteMeniscus.setAttribute('d', `M 217 ${topY} Q 224 ${topY + 3} 231 ${topY}`);
+        buretteMeniscus.setAttribute('opacity', '1');
+      } else {
+        buretteRect.setAttribute('y', '312');
+        buretteRect.setAttribute('height', '0');
+        buretteMeniscus.setAttribute('opacity', '0');
+      }
+
+      // 2. Mực và màu dung dịch trong bình tam giác
+      const flaskRect = document.getElementById('flask-liquid-rect');
+      const flaskMeniscus = document.getElementById('flask-meniscus');
+      const volDisplay = document.getElementById('vol-used-display');
+      const colorStatus = document.getElementById('flask-color-status');
+
+      volDisplay.textContent = gameState.volumeNaOHUsed.toFixed(2);
+
+      if (!gameState.filledChemicals.hcl) {
+        flaskRect.setAttribute('y', '458');
+        flaskRect.setAttribute('height', '0');
+        flaskMeniscus.setAttribute('opacity', '0');
+        return;
+      }
+
+      // Chiều cao chất lỏng tăng nhẹ theo thể tích NaOH nhỏ xuống
+      const extraH = (gameState.volumeNaOHUsed / 25) * 14;
+      const liquidHeight = 26 + extraH;
+      const liquidTopY = 456 - liquidHeight;
+
+      flaskRect.setAttribute('y', String(liquidTopY));
+      flaskRect.setAttribute('height', String(liquidHeight));
+      flaskMeniscus.setAttribute('y1', String(liquidTopY));
+      flaskMeniscus.setAttribute('y2', String(liquidTopY));
+      flaskMeniscus.setAttribute('opacity', '1');
+
+      const v = Number(gameState.volumeNaOHUsed.toFixed(2));
+      const eq = Number(gameState.equivalenceVolume.toFixed(2));
+
+      if (gameState.phase < 3 || v < eq) {
+        flaskRect.setAttribute('fill', '#bae6fd');
+        flaskRect.setAttribute('fill-opacity', '0.55');
+        colorStatus.textContent = 'Màu dung dịch: Không màu';
+        colorStatus.className = 'text-[10px] lg:text-[11px] font-semibold text-slate-600 mt-0.5';
+      } else if (v === eq) {
+        flaskRect.setAttribute('fill', '#f9a8d4');
+        flaskRect.setAttribute('fill-opacity', '0.78');
+        colorStatus.textContent = gameState.titrationChecked
+          ? 'Màu dung dịch: Hồng nhạt (Đạt chuẩn!)'
+          : 'Màu dung dịch: Hồng nhạt';
+        colorStatus.className = 'text-[10px] lg:text-[11px] font-bold text-pink-600 mt-0.5';
+      } else {
+        flaskRect.setAttribute('fill', '#db2777');
+        flaskRect.setAttribute('fill-opacity', '0.85');
+        colorStatus.textContent = gameState.titrationChecked
+          ? 'Màu dung dịch: Hồng đậm (Dư NaOH)'
+          : 'Màu dung dịch: Hồng đậm';
+        colorStatus.className = 'text-[10px] lg:text-[11px] font-bold text-rose-700 mt-0.5';
+      }
+    }
+
+    /**
+     * ĐỒNG BỘ TOÀN BỘ GIAO DIỆN THEO TRẠNG THÁI TRÒ CHƠI
+     */
+    function syncUI() {
+      // 1. Hiển thị các bộ phận dụng cụ đã lắp trên bàn thí nghiệm & ẩn vùng thả tương ứng
+      ['stand', 'clamp', 'burette', 'flask'].forEach((part) => {
+        const placed = gameState.placedApparatus[part];
+        const partEl = document.getElementById(`part-${part}`);
+        const zoneEl = document.getElementById(`zone-${part}`);
+        if (partEl) partEl.classList.toggle('hidden', !placed);
+        if (zoneEl) {
+          zoneEl.classList.toggle('hidden', placed || gameState.phase !== 1);
+        }
+      });
+
+      // 2. Vùng thả hoá chất ở Giai đoạn 2
+      const buretteChemZone = document.getElementById('zone-burette-chem');
+      const flaskChemZone = document.getElementById('zone-flask-chem');
+      if (buretteChemZone) {
+        buretteChemZone.classList.toggle('hidden', !(gameState.phase === 2 && !gameState.filledChemicals.naoh));
+      }
+      if (flaskChemZone) {
+        const flaskDone = gameState.filledChemicals.hcl && gameState.filledChemicals.phenolphthalein;
+        flaskChemZone.classList.toggle('hidden', !(gameState.phase === 2 && !flaskDone));
+      }
+
+      // 3. Hiển thị các đường chú thích Hình 3.2 khi hoàn thành từng phần
+      document.getElementById('callout-burette').setAttribute('opacity', gameState.filledChemicals.naoh ? '1' : '0');
+      document.getElementById('callout-stopcock').setAttribute('opacity', gameState.placedApparatus.burette ? '1' : '0');
+      const flaskReady = gameState.filledChemicals.hcl && gameState.filledChemicals.phenolphthalein;
+      document.getElementById('callout-flask').setAttribute('opacity', flaskReady ? '1' : '0');
+
+      // 4. Cập nhật thanh tiến trình 3 bước & huy hiệu giai đoạn
+      const appCount = Object.values(gameState.placedApparatus).filter(Boolean).length;
+      const chemCount = Object.values(gameState.filledChemicals).filter(Boolean).length;
+      document.getElementById('count-apparatus').textContent = String(appCount);
+      document.getElementById('count-chem').textContent = String(chemCount);
+
+      const stepBadge = document.getElementById('step-badge');
+      const p1 = document.getElementById('prog-step-1');
+      const p2 = document.getElementById('prog-step-2');
+      const p3 = document.getElementById('prog-step-3');
+
+      if (gameState.phase === 1) {
+        stepBadge.textContent = 'Giai đoạn 1/3: Lắp đặt dụng cụ';
+        p1.className = 'flex items-center gap-1.5 lg:gap-2 p-1 lg:p-2 rounded-lg lg:rounded-xl bg-blue-50 border border-blue-200 text-blue-900 font-bold';
+        p2.className = 'flex items-center gap-1.5 lg:gap-2 p-1 lg:p-2 rounded-lg lg:rounded-xl bg-slate-100 border border-slate-200 text-slate-500 font-semibold';
+        p3.className = 'flex items-center gap-1.5 lg:gap-2 p-1 lg:p-2 rounded-lg lg:rounded-xl bg-slate-100 border border-slate-200 text-slate-500 font-semibold';
+      } else if (gameState.phase === 2) {
+        stepBadge.textContent = 'Giai đoạn 2/3: Nạp hoá chất';
+        p1.className = 'flex items-center gap-1.5 lg:gap-2 p-1 lg:p-2 rounded-lg lg:rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold';
+        p2.className = 'flex items-center gap-1.5 lg:gap-2 p-1 lg:p-2 rounded-lg lg:rounded-xl bg-blue-50 border border-blue-200 text-blue-900 font-bold';
+        p3.className = 'flex items-center gap-1.5 lg:gap-2 p-1 lg:p-2 rounded-lg lg:rounded-xl bg-slate-100 border border-slate-200 text-slate-500 font-semibold';
+      } else {
+        stepBadge.textContent = 'Giai đoạn 3/3: Thực hành chuẩn độ';
+        p1.className = 'flex items-center gap-1.5 lg:gap-2 p-1 lg:p-2 rounded-lg lg:rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold';
+        p2.className = 'flex items-center gap-1.5 lg:gap-2 p-1 lg:p-2 rounded-lg lg:rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold';
+        p3.className = 'flex items-center gap-1.5 lg:gap-2 p-1 lg:p-2 rounded-lg lg:rounded-xl bg-pink-50 border border-pink-300 text-pink-900 font-bold';
+      }
+
+      // 5. Cập nhật trạng thái khoá burette & nút tốc độ đang hoạt động
+      const handleEl = document.getElementById('stopcock-handle');
+      const statusTextEl = document.getElementById('stopcock-status-text');
+      const slowBtn = document.getElementById('btn-drip-slow');
+      const fastBtn = document.getElementById('btn-drip-fast');
+
+      slowBtn.classList.remove('ring-3', 'ring-amber-300', 'bg-blue-800');
+      fastBtn.classList.remove('ring-3', 'ring-amber-300', 'bg-sky-800');
+
+      if (gameState.stopcockOpen) {
+        if (gameState.dripMode === 'fast') {
+          handleEl.setAttribute('transform', 'rotate(90)');
+          statusTextEl.textContent = '(Đang mở - nhỏ nhanh)';
+          fastBtn.classList.add('ring-3', 'ring-amber-300', 'bg-sky-800');
+        } else {
+          handleEl.setAttribute('transform', 'rotate(45)');
+          statusTextEl.textContent = '(Đang mở - nhỏ chậm)';
+          slowBtn.classList.add('ring-3', 'ring-amber-300', 'bg-blue-800');
+        }
+        statusTextEl.setAttribute('fill', '#059669');
+      } else {
+        handleEl.setAttribute('transform', 'rotate(0)');
+        statusTextEl.textContent = '(Đang đóng)';
+        statusTextEl.setAttribute('fill', '#64748b');
+      }
+
+      // 6. Chuyển đổi khay dụng cụ / hóa chất / bảng chuẩn độ theo Giai đoạn
+      const trayPanel = document.getElementById('tray-panel');
+      const apparatusGrid = document.getElementById('apparatus-grid');
+      const chemicalsGrid = document.getElementById('chemicals-grid');
+      const titrationPanel = document.getElementById('titration-panel');
+      const readoutCard = document.getElementById('burette-readout-card');
+
+      if (gameState.phase === 1) {
+        trayPanel.classList.remove('hidden');
+        apparatusGrid.classList.remove('hidden');
+        apparatusGrid.classList.add('grid');
+        chemicalsGrid.classList.add('hidden');
+        chemicalsGrid.classList.remove('grid');
+        titrationPanel.classList.add('hidden');
+        titrationPanel.classList.remove('flex');
+        readoutCard.classList.add('hidden');
+        document.getElementById('tray-title').innerHTML = '<span>🧰</span><span>Khay Dụng Cụ Thí Nghiệm</span>';
+      } else if (gameState.phase === 2) {
+        trayPanel.classList.remove('hidden');
+        apparatusGrid.classList.add('hidden');
+        apparatusGrid.classList.remove('grid');
+        chemicalsGrid.classList.remove('hidden');
+        chemicalsGrid.classList.add('grid');
+        titrationPanel.classList.add('hidden');
+        titrationPanel.classList.remove('flex');
+        readoutCard.classList.add('hidden');
+        document.getElementById('tray-title').innerHTML = '<span>🧪</span><span>Khay Hoá Chất & Chất Chỉ Thị</span>';
+      } else {
+        trayPanel.classList.add('hidden');
+        titrationPanel.classList.remove('hidden');
+        titrationPanel.classList.add('flex');
+        readoutCard.classList.remove('hidden');
+        document.getElementById('summary-hints-locked').classList.add('hidden');
+        document.getElementById('summary-hints-unlocked').classList.remove('hidden');
+      }
+
+      // 7. Làm mờ các thẻ đã hoàn thành trong khay
+      document.querySelectorAll('#apparatus-grid .draggable-item').forEach((card) => {
+        const done = Boolean(gameState.placedApparatus[card.dataset.id]);
+        card.classList.toggle('opacity-40', done);
+        card.classList.toggle('pointer-events-none', done);
+      });
+
+      document.querySelectorAll('#chemicals-grid .draggable-item').forEach((card) => {
+        const id = card.dataset.id;
+        const done = id !== 'litmus' && Boolean(gameState.filledChemicals[id]);
+        card.classList.toggle('opacity-40', done);
+        card.classList.toggle('pointer-events-none', done);
+      });
+
+      updateLiquidsVisual();
+    }
+
+    /**
+     * XỬ LÝ THẢ DỤNG CỤ VÀO VÙNG MỤC TIÊU (GIAI ĐOẠN 1)
+     */
+    function handleApparatusDrop(itemId, targetZoneId, cardEl) {
+      if (gameState.phase !== 1) return;
+
+      const shakeCard = () => {
+        if (!cardEl) return;
+        cardEl.classList.remove('shake-card');
+        void cardEl.offsetWidth;
+        cardEl.classList.add('shake-card');
+      };
+
+      // Kiểm tra đúng vị trí tương ứng
+      if (itemId !== targetZoneId) {
+        audio.playError();
+        updateScore(-2);
+        shakeCard();
+        setTeacherMessage(
+          'Chưa đúng vị trí rồi em ơi! Hãy quan sát hình dáng khung vị trí <strong>(?)</strong> trên bàn thí nghiệm để đặt đúng dụng cụ nhé.',
+          'error'
+        );
+        return;
+      }
+
+      // Kiểm tra trình tự lắp đặt an toàn phòng thí nghiệm
+      if (itemId === 'clamp' && !gameState.placedApparatus.stand) {
+        audio.playError();
+        updateScore(-2);
+        shakeCard();
+        setTeacherMessage(
+          'Em cần đặt <strong>Giá thí nghiệm</strong> lên mặt bàn trước thì mới có trục đứng để gắn <strong>Kẹp burette</strong> nhé!',
+          'error'
+        );
+        return;
+      }
+
+      if (itemId === 'burette' && !gameState.placedApparatus.clamp) {
+        audio.playError();
+        updateScore(-2);
+        shakeCard();
+        setTeacherMessage(
+          'Cẩn thận kẻo vỡ ống thuỷ tinh! Em hãy lắp <strong>Giá thí nghiệm</strong> và <strong>Kẹp burette</strong> trước khi gắn <strong>Ống Burette 25 mL</strong> nhé!',
+          'error'
+        );
+        return;
+      }
+
+      if (itemId === 'flask' && !gameState.placedApparatus.stand) {
+        audio.playError();
+        updateScore(-2);
+        shakeCard();
+        setTeacherMessage(
+          'Em nên đặt <strong>Giá thí nghiệm</strong> vững vàng trên bàn trước khi bố trí <strong>Bình tam giác 100 mL</strong> bên dưới nhé!',
+          'error'
+        );
+        return;
+      }
+
+      // Lắp đặt thành công
+      gameState.placedApparatus[itemId] = true;
+      selectCard(null);
+      audio.playGlassClink();
+
+      const messages = {
+        stand: 'Tốt lắm! Em đã đặt <strong>Giá thí nghiệm</strong> vững chắc trên mặt bàn. Tiếp theo hãy gắn kẹp giữ ống lên trục giá nhé!',
+        clamp: 'Chính xác! <strong>Kẹp burette</strong> đã được cố định trên trục đứng. Giờ có thể lắp ống burette thẳng đứng vào ngàm kẹp.',
+        burette: 'Tuyệt vời! <strong>Ống Burette 25 mL</strong> (kèm khoá burette màu đỏ) đã được kẹp thẳng đứng an toàn.',
+        flask: 'Đúng vị trí rồi! <strong>Bình tam giác 100 mL</strong> đã nằm gọn ngay dưới đầu nhọn của burette.',
+      };
+      setTeacherMessage(messages[itemId], 'success');
+      syncUI();
+
+      // Kiểm tra nếu đã lắp đủ 4 dụng cụ -> Chuyển sang Giai đoạn 2
+      const allPlaced = Object.values(gameState.placedApparatus).every(Boolean);
+      if (allPlaced) {
+        setTimeout(() => {
+          gameState.phase = 2;
+          audio.playSuccess();
+          setTeacherMessage(
+            '👏 Xuất sắc! Bộ dụng cụ đã lắp xong. Bây giờ sang <strong>Giai đoạn 2</strong>: Em hãy chọn đúng dung dịch nạp vào <strong>Burette</strong> (phía trên) và <strong>Bình tam giác</strong> (phía dưới) kèm chất chỉ thị thích hợp nhé!',
+            'success'
+          );
+          syncUI();
+        }, 450);
+      }
+    }
+
+    /**
+     * MỞ / ĐÓNG HỘP THOẠI NHẬP THỂ TÍCH (mL) CHO NaOH VÀ HCl
+     */
+    function openVolumeModal(chemId) {
+      gameState.pendingVolumeChem = chemId;
+      const modal = document.getElementById('modal-volume-input');
+      const iconEl = document.getElementById('volume-modal-icon');
+      const titleEl = document.getElementById('volume-modal-title');
+      const descEl = document.getElementById('volume-modal-desc');
+      const inputEl = document.getElementById('volume-input-field');
+      const errorEl = document.getElementById('volume-modal-error');
+
+      errorEl.classList.add('hidden');
+      errorEl.textContent = '';
+      inputEl.value = '';
+
+      if (chemId === 'naoh') {
+        iconEl.textContent = '🧴';
+        titleEl.textContent = 'Nạp dung dịch NaOH vào Burette (25 mL)';
+        descEl.innerHTML = 'Theo tài liệu thực hành, cần lấy bao nhiêu <strong>mL dung dịch NaOH</strong> để đổ đầy burette loại 25 mL đến vạch 0?';
+        inputEl.placeholder = 'Nhập số mL NaOH...';
+      } else {
+        iconEl.textContent = '⚗️';
+        titleEl.textContent = 'Lấy dung dịch chuẩn HCl 0,1 M vào Bình tam giác';
+        descEl.innerHTML = 'Theo quy trình chuẩn độ, em cần lấy chính xác bao nhiêu <strong>mL dung dịch chuẩn HCl 0,1 M</strong> cho vào bình tam giác?';
+        inputEl.placeholder = 'Nhập số mL HCl...';
+      }
+
+      modal.classList.remove('hidden');
+      setTimeout(() => inputEl.focus(), 50);
+    }
+
+    function closeVolumeModal() {
+      gameState.pendingVolumeChem = null;
+      document.getElementById('modal-volume-input').classList.add('hidden');
+    }
+
+    function confirmVolumeInput() {
+      const chemId = gameState.pendingVolumeChem;
+      if (!chemId) return;
+
+      const inputEl = document.getElementById('volume-input-field');
+      const errorEl = document.getElementById('volume-modal-error');
+      const raw = inputEl.value.trim().replace(',', '.');
+      const val = Number(raw);
+
+      const expectedVol = chemId === 'naoh' ? 25 : 10;
+      if (!raw || Number.isNaN(val) || Math.abs(val - expectedVol) > 0.001) {
+        audio.playError();
+        updateScore(-2);
+        errorEl.textContent = chemId === 'naoh'
+          ? 'Chưa chính xác! Burette loại 25 mL cần đổ đầy đúng 25 mL dung dịch NaOH đến vạch 0.'
+          : 'Chưa chính xác! Theo bài giảng thực hành, cần lấy đúng 10 mL dung dịch chuẩn HCl 0,1 M.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      closeVolumeModal();
+      completeChemicalAddition(chemId);
+    }
+
+    /**
+     * XỬ LÝ THẢ HOÁ CHẤT VÀO BURETTE / BÌNH TAM GIÁC (GIAI ĐOẠN 2)
+     */
+    function handleChemicalDrop(chemId, targetZoneId, cardEl) {
+      if (gameState.phase !== 2) return;
+
+      const shakeCard = () => {
+        if (!cardEl) return;
+        cardEl.classList.remove('shake-card');
+        void cardEl.offsetWidth;
+        cardEl.classList.add('shake-card');
+      };
+
+      // Chất gây nhiễu sư phạm: Quỳ tím
+      if (chemId === 'litmus') {
+        audio.playError();
+        updateScore(-2);
+        shakeCard();
+        setTeacherMessage(
+          'Trong thí nghiệm chuẩn độ acid mạnh – base mạnh này, chúng ta không dùng <strong>Quỳ tím</strong> mà dùng <strong>Phenolphthalein</strong> vì sự chuyển màu từ <em>không màu sang hồng nhạt</em> giúp nhận ra điểm tương đương rõ nét hơn!',
+          'error'
+        );
+        return;
+      }
+
+      if (chemId === 'naoh') {
+        if (targetZoneId !== 'burette-chem') {
+          audio.playError();
+          updateScore(-2);
+          shakeCard();
+          setTeacherMessage(
+            'Chưa đúng vị trí! Theo <strong>Hình 3.2</strong>, dung dịch <strong>NaOH</strong> chưa biết chính xác nồng độ được nạp vào <strong>Burette</strong> ở phía trên nhé!',
+            'error'
+          );
+          return;
+        }
+        selectCard(null);
+        openVolumeModal('naoh');
+        return;
+      }
+
+      if (chemId === 'hcl') {
+        if (targetZoneId !== 'flask-chem') {
+          audio.playError();
+          updateScore(-2);
+          shakeCard();
+          setTeacherMessage(
+            'Chưa đúng vị trí! Dung dịch chuẩn <strong>HCl 0,1 M</strong> phải được cho vào <strong>Bình tam giác</strong> ở phía dưới nhé!',
+            'error'
+          );
+          return;
+        }
+        selectCard(null);
+        openVolumeModal('hcl');
+        return;
+      }
+
+      if (chemId === 'phenolphthalein') {
+        if (targetZoneId !== 'flask-chem') {
+          audio.playError();
+          updateScore(-2);
+          shakeCard();
+          setTeacherMessage(
+            'Chất chỉ thị <strong>Phenolphthalein</strong> cần nhỏ trực tiếp vào <strong>Bình tam giác</strong> chứa dung dịch HCl ở phía dưới nhé!',
+            'error'
+          );
+          return;
+        }
+        if (!gameState.filledChemicals.hcl) {
+          audio.playError();
+          shakeCard();
+          setTeacherMessage(
+            'Em hãy cho <strong>10 mL dung dịch chuẩn HCl 0,1 M</strong> vào <strong>Bình tam giác</strong> trước rồi mới nhỏ thêm 2 giọt <strong>Phenolphthalein</strong> nhé!',
+            'error'
+          );
+          return;
+        }
+        selectCard(null);
+        completeChemicalAddition('phenolphthalein');
+      }
+    }
+
+    function completeChemicalAddition(chemId) {
+      gameState.filledChemicals[chemId] = true;
+      audio.playLiquidPour();
+
+      if (chemId === 'naoh') {
+        setTeacherMessage(
+          'Chuẩn xác! Em đã nạp đầy <strong>25 mL dung dịch NaOH</strong> vào <strong>Burette</strong> đến vạch 0 (không còn bọt khí).',
+          'success'
+        );
+      } else if (chemId === 'hcl') {
+        setTeacherMessage(
+          'Rất tốt! Đã lấy <strong>10 mL dung dịch chuẩn HCl 0,1 M</strong> vào <strong>Bình tam giác</strong>. Đừng quên thêm chất chỉ thị nhé!',
+          'success'
+        );
+      } else if (chemId === 'phenolphthalein') {
+        setTeacherMessage(
+          'Chính xác! Đã nhỏ <strong>2 giọt phenolphthalein</strong> vào dung dịch HCl trong bình tam giác (dung dịch vẫn không màu).',
+          'success'
+        );
+      }
+
+      syncUI();
+
+      // Kiểm tra nếu đã nạp đủ cả 3 hoá chất -> Chuyển sang Giai đoạn 3
+      const allChemDone = Object.values(gameState.filledChemicals).every(Boolean);
+      if (allChemDone) {
+        gameState.phase = 3;
+        gameState.equivalenceVolume = pickRandomEquivalenceVolume();
+        setTimeout(() => {
+          audio.playSuccess();
+          setTeacherMessage(
+            '🌟 Hoàn hảo! Bộ dụng cụ và lượng hoá chất của em đã chuẩn xác như <strong>Hình 3.2</strong>. Bây giờ em hãy bấm <strong>"Nhỏ nhanh"</strong> hoặc <strong>"Nhỏ chậm"</strong> để NaOH tự chảy; khi nhận thấy dung dịch xuất hiện <strong>màu hồng nhạt</strong> thì bấm <strong>"Khoá burette"</strong> rồi bấm <strong>"Kết quả"</strong> nhé!',
+            'success'
+          );
+          syncUI();
+        }, 400);
+      }
+    }
+
+    /**
+     * GIAI ĐOẠN 3: MÔ PHỎNG NHỎ GIỌT CHUẨN ĐỘ NaOH TỪ BURETTE
+     */
+    function addOneDropNaOH(stepMl = 0.2) {
+      if (gameState.phase !== 3) return;
+      if (gameState.volumeNaOHUsed >= 25.0) {
+        lockBurette(true);
+        return;
+      }
+
+      gameState.titrationChecked = false;
+      gameState.volumeNaOHUsed = Math.min(25.0, Number((gameState.volumeNaOHUsed + stepMl).toFixed(2)));
+      audio.playDrop();
+      spawnDropAnimation();
+      updateLiquidsVisual();
+
+      if (gameState.volumeNaOHUsed >= 25.0) {
+        lockBurette(true);
+      }
+    }
+
+    function spawnDropAnimation() {
+      const container = document.getElementById('drops-container');
+      if (!container) return;
+      const ns = 'http://www.w3.org/2000/svg';
+
+      const extraH = (gameState.volumeNaOHUsed / 25) * 14;
+      const liquidTopY = 456 - (26 + extraH);
+      const fallDist = Math.max(40, liquidTopY - 364);
+
+      const drop = document.createElementNS(ns, 'path');
+      drop.setAttribute('d', 'M 224 362 C 224 362 220.5 367.5 220.5 370 A 3.5 3.5 0 1 0 227.5 370 C 227.5 367.5 224 362 224 362 Z');
+      drop.setAttribute('fill', '#38bdf8');
+      drop.setAttribute('opacity', '0.95');
+      drop.style.setProperty('--fall-dist', `${fallDist}px`);
+      drop.classList.add('falling-drop');
+      container.appendChild(drop);
+
+      setTimeout(() => {
+        if (drop.parentNode) drop.parentNode.removeChild(drop);
+
+        const ripple = document.createElementNS(ns, 'ellipse');
+        ripple.setAttribute('cx', '224');
+        ripple.setAttribute('cy', String(liquidTopY));
+        ripple.setAttribute('rx', '2');
+        ripple.setAttribute('ry', '0.8');
+        ripple.setAttribute('fill', 'none');
+        ripple.setAttribute('stroke', '#f472b6');
+        ripple.setAttribute('stroke-width', '1.4');
+        ripple.classList.add('liquid-ripple');
+        container.appendChild(ripple);
+
+        setTimeout(() => {
+          if (ripple.parentNode) ripple.parentNode.removeChild(ripple);
+        }, 460);
+      }, 370);
+    }
+
+    /**
+     * BẮT ĐẦU DÒNG CHẢY TỰ ĐỘNG THEO TỐC ĐỘ 'slow' (NHỎ CHẬM) HOẶC 'fast' (NHỎ NHANH)
+     * Chỉ dừng lại khi người dùng bấm nút "Khoá burette" (hoặc khoá trên sơ đồ).
+     */
+    function startDripMode(mode) {
+      if (gameState.phase !== 3) return;
+      if (gameState.volumeNaOHUsed >= 25.0) {
+        setTeacherMessage('Dung dịch NaOH trong burette đã hết (25,00 mL). Em hãy bấm <strong>"Làm lại lượt nhỏ giọt ↺"</strong> để nạp lại về vạch 0 nhé!', 'error');
+        return;
+      }
+
+      const wasClosed = !gameState.stopcockOpen;
+      if (gameState.flowInterval) {
+        clearInterval(gameState.flowInterval);
+        gameState.flowInterval = null;
+      }
+
+      gameState.dripMode = mode;
+      gameState.stopcockOpen = true;
+      syncUI();
+
+      // Nhỏ ngay 1 giọt đầu tiên khi vừa mở khoá
+      if (wasClosed) {
+        addOneDropNaOH(0.2);
+      }
+
+      // Nhỏ chậm: 1200 ms/giọt (nhịp vừa phải như bấm từng giọt để dễ kiểm soát)
+      // Nhỏ nhanh: 520 ms/giọt (nhanh hơn tốc độ nhỏ chậm cũ 650 ms đúng 1,25 lần)
+      const intervalMs = mode === 'fast' ? 520 : 1200;
+      gameState.flowInterval = setInterval(() => {
+        addOneDropNaOH(0.2);
+      }, intervalMs);
+    }
+
+    /**
+     * CHỈ THỰC HIỆN CHỨC NĂNG KHOÁ BURETTE (DỪNG DÒNG CHẢY NaOH)
+     */
+    function lockBurette(silent = false) {
+      const wasOpen = gameState.stopcockOpen || Boolean(gameState.flowInterval);
+      if (gameState.flowInterval) {
+        clearInterval(gameState.flowInterval);
+        gameState.flowInterval = null;
+      }
+      gameState.stopcockOpen = false;
+      gameState.dripMode = null;
+      syncUI();
+
+      if (!silent && wasOpen) {
+        audio.playGlassClink();
+        const vStr = gameState.volumeNaOHUsed.toFixed(2).replace('.', ',');
+        setTeacherMessage(
+          `🔒 Đã <strong>khoá burette</strong> tại mức <strong>${vStr} mL</strong> NaOH. Em hãy bấm nút <strong>"Kết quả"</strong> để kiểm tra hoặc mở khoá nhỏ tiếp nếu chưa đạt màu hồng nhạt nhé!`,
+          'info'
+        );
+      }
+    }
+
+    function swirlFlask() {
+      const flaskEl = document.getElementById('part-flask');
+      flaskEl.classList.remove('flask-swirling');
+      void flaskEl.offsetWidth; // trigger reflow
+      flaskEl.classList.add('flask-swirling');
+      audio.playLiquidPour();
+    }
+
+    /**
+     * CHỨC NĂNG CỦA NÚT "KẾT QUẢ": ĐÁNH GIÁ MÀU DUNG DỊCH & MỞ BẢNG TÍNH NỒNG ĐỘ
+     */
+    function evaluateTitrationResult() {
+      if (gameState.stopcockOpen) {
+        audio.playError();
+        setTeacherMessage(
+          'Burette vẫn đang mở và NaOH đang chảy! Em hãy bấm <strong>"Khoá burette"</strong> để dừng dòng chảy trước khi bấm <strong>"Kết quả"</strong> nhé!',
+          'error'
+        );
+        return;
+      }
+
+      gameState.titrationChecked = true;
+      updateLiquidsVisual();
+
+      const v = Number(gameState.volumeNaOHUsed.toFixed(2));
+      const eq = Number(gameState.equivalenceVolume.toFixed(2));
+
+      if (v < eq) {
+        audio.playError();
+        setTeacherMessage(
+          `Dung dịch trong bình vẫn <strong>không màu</strong> (mới dùng ${v.toFixed(2).replace('.', ',')} mL NaOH), nghĩa là HCl vẫn còn dư. Em hãy bấm <strong>"Nhỏ chậm"</strong> để nhỏ thêm từ từ NaOH tới khi xuất hiện <strong>màu hồng nhạt</strong> nhé!`,
+          'error'
+        );
+        return;
+      }
+
+      if (v > eq) {
+        audio.playError();
+        updateScore(-5);
+        setTeacherMessage(
+          `Ôi, em đã nhỏ dư <strong>NaOH</strong> (${v.toFixed(2).replace('.', ',')} mL) nên dung dịch chuyển sang <strong>màu hồng đậm</strong>! Hãy bấm <strong>"Làm lại lượt nhỏ giọt ↺"</strong> để chuẩn độ lại thật khéo tới màu hồng nhạt nhé!`,
+          'error'
+        );
+        return;
+      }
+
+      // Đạt điểm tương đương hoàn hảo!
+      audio.playSuccess();
+      setTeacherMessage(
+        '✨ Dung dịch đã chuyển sang <strong>màu hồng nhạt bền vững</strong>! Em đã dừng chuẩn độ đúng điểm tương đương. Hãy tính và điền nồng độ <strong>C<sub>M(NaOH)</sub></strong> vào bảng kết quả nhé!',
+        'success'
+      );
+      const vNaOH = gameState.volumeNaOHUsed;
+      const cNaOH = (0.1 * 10.0) / vNaOH;
+      gameState.expectedCNaOH = cNaOH;
+      gameState.cNaOHSolved = false;
+
+      document.getElementById('summary-v-naoh').textContent = `${vNaOH.toFixed(2).replace('.', ',')} mL`;
+
+      // Làm mới ô nhập nồng độ NaOH trong bảng kết quả
+      const calcInput = document.getElementById('calc-c-naoh-input');
+      const calcBtn = document.getElementById('btn-check-c-naoh');
+      const calcFeedback = document.getElementById('calc-c-naoh-feedback');
+      calcInput.value = '';
+      calcInput.disabled = false;
+      calcInput.className = 'flex-1 px-3 py-2 rounded-xl border-2 border-pink-300 bg-white focus:border-pink-500 focus:outline-none text-sm sm:text-base font-extrabold text-slate-900 tabular-nums';
+      calcBtn.disabled = false;
+      calcBtn.classList.remove('opacity-50', 'pointer-events-none');
+      calcFeedback.classList.add('hidden');
+      calcFeedback.textContent = '';
+
+      document.getElementById('modal-victory').classList.remove('hidden');
+      setTimeout(() => calcInput.focus(), 60);
+    }
+
+    /**
+     * KIỂM TRA KẾT QUẢ TÍNH NỒNG ĐỘ C_M(NaOH) CỦA HỌC SINH
+     */
+    function checkStudentCNaOH() {
+      const calcInput = document.getElementById('calc-c-naoh-input');
+      const calcBtn = document.getElementById('btn-check-c-naoh');
+      const calcFeedback = document.getElementById('calc-c-naoh-feedback');
+
+      const raw = calcInput.value.trim().replace(',', '.');
+      const val = Number(raw);
+      const expected = Number(gameState.expectedCNaOH.toFixed(3));
+
+      calcFeedback.classList.remove('hidden');
+
+      if (!raw || Number.isNaN(val) || val <= 0) {
+        audio.playError();
+        calcFeedback.className = 'text-xs font-semibold rounded-lg p-2 bg-rose-50 text-rose-700 border border-rose-200';
+        calcFeedback.textContent = 'Em hãy nhập một giá trị số hợp lệ cho nồng độ C_M(NaOH) (ví dụ: 0,100).';
+        return;
+      }
+
+      if (Math.abs(val - expected) <= 0.0015) {
+        audio.playSuccess();
+        if (!gameState.cNaOHSolved) {
+          gameState.cNaOHSolved = true;
+          updateScore(10);
+        }
+        const expectedStr = expected.toFixed(3).replace('.', ',');
+        const vStr = gameState.volumeNaOHUsed.toFixed(2).replace('.', ',');
+        calcInput.disabled = true;
+        calcInput.className = 'flex-1 px-3 py-2 rounded-xl border-2 border-emerald-400 bg-emerald-50 text-sm sm:text-base font-extrabold text-emerald-900 tabular-nums';
+        calcBtn.disabled = true;
+        calcBtn.classList.add('opacity-50', 'pointer-events-none');
+        calcFeedback.className = 'text-xs font-semibold rounded-lg p-2.5 bg-emerald-50 text-emerald-800 border border-emerald-200';
+        calcFeedback.innerHTML = `🎉 Chính xác! C<sub>M(NaOH)</sub> = (0,1 × 10,00) / ${vStr} ≈ <strong>${expectedStr} M</strong> (+10 điểm thưởng)!`;
+      } else {
+        audio.playError();
+        calcFeedback.className = 'text-xs font-semibold rounded-lg p-2 bg-amber-50 text-amber-800 border border-amber-200';
+        calcFeedback.innerHTML = 'Chưa khớp rồi! Em hãy lấy <strong>(0,1 × 10,00)</strong> chia cho thể tích <strong>V<sub>NaOH</sub></strong> vừa đo được rồi làm tròn 3 chữ số thập phân nhé.';
+      }
+    }
+
+    /**
+     * GỢI Ý SƯ PHẠM KHI HỌC SINH BẤM NÚT GỢI Ý
+     */
+    function showHint() {
+      if (gameState.phase === 1) {
+        if (!gameState.placedApparatus.stand) {
+          setTeacherMessage('Gợi ý: Bắt đầu từ nền móng vững chắc nhất — đặt <strong>Giá thí nghiệm</strong> lên mặt bàn trước!', 'hint');
+        } else if (!gameState.placedApparatus.clamp) {
+          setTeacherMessage('Gợi ý: Gắn <strong>Kẹp burette</strong> lên thanh trục thẳng đứng của giá thí nghiệm.', 'hint');
+        } else if (!gameState.placedApparatus.burette) {
+          setTeacherMessage('Gợi ý: Lắp <strong>Ống Burette 25 mL</strong> thẳng đứng vào ngàm của kẹp burette.', 'hint');
+        } else {
+          setTeacherMessage('Gợi ý: Đặt <strong>Bình tam giác 100 mL</strong> ngay bên dưới đầu nhọn của burette.', 'hint');
+        }
+      } else if (gameState.phase === 2) {
+        if (!gameState.filledChemicals.naoh) {
+          setTeacherMessage('Gợi ý: Nạp <strong>25 mL dung dịch NaOH</strong> vào <strong>Burette</strong> ở phía trên.', 'hint');
+        } else if (!gameState.filledChemicals.hcl) {
+          setTeacherMessage('Gợi ý: Cho <strong>10 mL dung dịch chuẩn HCl 0,1 M</strong> vào <strong>Bình tam giác</strong> ở phía dưới.', 'hint');
+        } else {
+          setTeacherMessage('Gợi ý: Thêm <strong>Phenolphthalein</strong> vào <strong>Bình tam giác</strong> chứa HCl để làm chất chỉ thị nhận biết điểm tương đương!', 'hint');
+        }
+      } else {
+        setTeacherMessage('Gợi ý: Bấm <strong>"Nhỏ nhanh"</strong> lúc đầu rồi chuyển sang <strong>"Nhỏ chậm"</strong>; ngay khi nhận thấy dung dịch chuyển sang <strong>màu hồng nhạt</strong> thì bấm <strong>"Khoá burette"</strong> rồi bấm <strong>"Kết quả"</strong>!', 'hint');
+      }
+    }
+
+    /**
+     * LÀM LẠI TOÀN BỘ TRÒ CHƠI
+     */
+    function resetGame() {
+      lockBurette(true);
+      closeVolumeModal();
+      gameState.phase = 1;
+      gameState.score = 100;
+      gameState.placedApparatus = { stand: false, clamp: false, burette: false, flask: false };
+      gameState.filledChemicals = { naoh: false, hcl: false, phenolphthalein: false };
+      gameState.stopcockOpen = false;
+      gameState.dripMode = null;
+      gameState.volumeNaOHUsed = 0.0;
+      gameState.equivalenceVolume = pickRandomEquivalenceVolume();
+      gameState.titrationChecked = false;
+      gameState.expectedCNaOH = 0.1;
+      gameState.cNaOHSolved = false;
+      gameState.selectedItem = null;
+      gameState.pendingVolumeChem = null;
+
+      selectCard(null);
+      document.getElementById('score-display').textContent = '100';
+      document.getElementById('drops-container').innerHTML = '';
+      document.getElementById('modal-victory').classList.add('hidden');
+      document.getElementById('summary-hints-locked').classList.remove('hidden');
+      document.getElementById('summary-hints-unlocked').classList.add('hidden');
+
+      setTeacherMessage(
+        'Chào các em! Hãy quan sát <strong>Khay Dụng Cụ</strong> bên dưới và tự tay lắp ráp bộ dụng cụ chuẩn độ acid – base vào các vị trí <strong>(?)</strong> trên bàn thí nghiệm theo đúng trình tự an toàn nhé!',
+        'info'
+      );
+      syncUI();
+    }
+
+    /**
+     * THIẾT LẬP KÉO - THẢ VÀ CHẠM - CHỌN TRÊN CẢ CHUỘT & MÀN HÌNH CẢM ỨNG
+     */
+    function setupInteractions() {
+      const ghost = document.getElementById('drag-ghost');
+      const ghostText = document.getElementById('drag-ghost-text');
+      let activeDrag = null;
+      let hoveredZone = null;
+
+      function clearZoneHover() {
+        if (hoveredZone) {
+          const rect = hoveredZone.querySelector('rect');
+          if (rect) rect.classList.remove('drop-zone-hover');
+          hoveredZone = null;
+        }
+      }
+
+      function findDropZoneAt(clientX, clientY) {
+        const zones = document.querySelectorAll('.drop-zone:not(.hidden)');
+        for (const z of zones) {
+          const rect = z.getBoundingClientRect();
+          if (
+            clientX >= rect.left - 8 &&
+            clientX <= rect.right + 8 &&
+            clientY >= rect.top - 8 &&
+            clientY <= rect.bottom + 8
+          ) {
+            return z;
+          }
+        }
+        return null;
+      }
+
+      // Gắn sự kiện kéo-thả / chạm cho các thẻ trong khay dụng cụ và hoá chất
+      document.querySelectorAll('.draggable-item').forEach((card) => {
+        card.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+          e.preventDefault();
+          audio.init();
+
+          activeDrag = {
+            id: card.dataset.id,
+            type: card.dataset.type,
+            label: card.dataset.label,
+            cardEl: card,
+            startX: e.clientX,
+            startY: e.clientY,
+            moved: false,
+          };
+        });
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!activeDrag) return;
+        const dx = e.clientX - activeDrag.startX;
+        const dy = e.clientY - activeDrag.startY;
+        if (!activeDrag.moved && Math.hypot(dx, dy) > 6) {
+          activeDrag.moved = true;
+          ghostText.textContent = activeDrag.label;
+          ghost.classList.remove('hidden');
+        }
+
+        if (activeDrag.moved) {
+          ghost.style.left = `${e.clientX}px`;
+          ghost.style.top = `${e.clientY}px`;
+
+          const zone = findDropZoneAt(e.clientX, e.clientY);
+          if (zone !== hoveredZone) {
+            clearZoneHover();
+            if (zone) {
+              hoveredZone = zone;
+              const rect = zone.querySelector('rect');
+              if (rect) rect.classList.add('drop-zone-hover');
+            }
+          }
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!activeDrag) return;
+        const drag = activeDrag;
+        activeDrag = null;
+        ghost.classList.add('hidden');
+        clearZoneHover();
+
+        if (drag.moved) {
+          const zone = findDropZoneAt(e.clientX, e.clientY);
+          if (zone) {
+            const targetId = zone.dataset.target;
+            if (drag.type === 'apparatus') {
+              handleApparatusDrop(drag.id, targetId, drag.cardEl);
+            } else {
+              handleChemicalDrop(drag.id, targetId, drag.cardEl);
+            }
+          }
+        } else {
+          // Chạm chọn thẻ (hỗ trợ thao tác chạm 2 bước trên điện thoại)
+          if (gameState.selectedItem && gameState.selectedItem.id === drag.id) {
+            selectCard(null);
+          } else {
+            selectCard(drag.cardEl);
+            setTeacherMessage(
+              `Đã chọn <strong>${drag.label}</strong>. Bây giờ em hãy chạm vào vị trí <strong>(?)</strong> tương ứng trên bàn thí nghiệm nhé!`,
+              'info'
+            );
+          }
+        }
+      });
+
+      window.addEventListener('pointercancel', () => {
+        activeDrag = null;
+        ghost.classList.add('hidden');
+        clearZoneHover();
+      });
+
+      // Chạm trực tiếp vào vùng (?) trên SVG khi đã chọn thẻ
+      document.querySelectorAll('.drop-zone').forEach((zone) => {
+        zone.addEventListener('click', () => {
+          if (!gameState.selectedItem) {
+            setTeacherMessage('Em hãy chạm chọn một thẻ ở <strong>Khay</strong> bên dưới trước (hoặc kéo thả trực tiếp vào ô <strong>?</strong>) nhé!', 'info');
+            return;
+          }
+          const sel = gameState.selectedItem;
+          const targetId = zone.dataset.target;
+          if (sel.type === 'apparatus') {
+            handleApparatusDrop(sel.id, targetId, sel.el);
+          } else {
+            handleChemicalDrop(sel.id, targetId, sel.el);
+          }
+        });
+      });
+
+      // Bấm trực tiếp vào Khoá burette trên hình SVG để đóng/mở burette
+      document.getElementById('stopcock-group').addEventListener('click', () => {
+        if (gameState.phase === 3) {
+          if (gameState.stopcockOpen) {
+            lockBurette();
+          } else {
+            startDripMode('slow');
+          }
+        }
+      });
+
+      // Nút điều khiển tốc độ nhỏ giọt tự động, khoá burette & xem kết quả
+      document.getElementById('btn-drip-slow').addEventListener('click', () => startDripMode('slow'));
+      document.getElementById('btn-drip-fast').addEventListener('click', () => startDripMode('fast'));
+      document.getElementById('btn-swirl').addEventListener('click', swirlFlask);
+      document.getElementById('btn-lock-burette').addEventListener('click', () => lockBurette());
+      document.getElementById('btn-check-result').addEventListener('click', evaluateTitrationResult);
+
+      document.getElementById('btn-retry-titration').addEventListener('click', () => {
+        lockBurette(true);
+        gameState.volumeNaOHUsed = 0.0;
+        gameState.equivalenceVolume = pickRandomEquivalenceVolume();
+        gameState.titrationChecked = false;
+        document.getElementById('drops-container').innerHTML = '';
+        setTeacherMessage('Đã nạp lại đầy 25 mL NaOH về vạch 0 cho lượt đo mới. Em hãy bấm <strong>"Nhỏ nhanh"</strong> hoặc <strong>"Nhỏ chậm"</strong>; khi nhận thấy <strong>màu hồng nhạt</strong> thì bấm <strong>"Khoá burette"</strong> rồi bấm <strong>"Kết quả"</strong> nhé!', 'info');
+        syncUI();
+      });
+
+      // Kiểm tra kết quả tính nồng độ NaOH của học sinh
+      document.getElementById('btn-check-c-naoh').addEventListener('click', checkStudentCNaOH);
+      document.getElementById('calc-c-naoh-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') checkStudentCNaOH();
+      });
+
+      // Các nút trong Modal nhập thể tích (mL)
+      document.getElementById('btn-confirm-volume').addEventListener('click', confirmVolumeInput);
+      document.getElementById('btn-cancel-volume').addEventListener('click', closeVolumeModal);
+      document.getElementById('volume-input-field').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') confirmVolumeInput();
+      });
+
+      // Các nút thanh tiêu đề & modal
+      document.getElementById('btn-hint').addEventListener('click', showHint);
+      document.getElementById('btn-reset').addEventListener('click', resetGame);
+      document.getElementById('btn-play-again').addEventListener('click', resetGame);
+      document.getElementById('btn-close-victory').addEventListener('click', () => {
+        document.getElementById('modal-victory').classList.add('hidden');
+      });
+
+      document.getElementById('btn-theory').addEventListener('click', () => {
+        document.getElementById('modal-theory').classList.remove('hidden');
+      });
+      document.getElementById('close-theory').addEventListener('click', () => {
+        document.getElementById('modal-theory').classList.add('hidden');
+      });
+      document.getElementById('ok-theory').addEventListener('click', () => {
+        document.getElementById('modal-theory').classList.add('hidden');
+      });
+
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        audio.enabled = !audio.enabled;
+        document.getElementById('sound-icon').textContent = audio.enabled ? '🔊' : '🔇';
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initBuretteTicks();
+      setupInteractions();
+      syncUI();
+    });
+  </script>
+</body>
+</html>
